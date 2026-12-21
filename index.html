@@ -31,7 +31,7 @@ header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:2r
 .mini-join b{font-family:var(--disp);font-size:1.3rem;color:var(--ink);letter-spacing:.08em}
 .mini-qr{width:4.2rem;height:4.2rem;background:#fff;border-radius:.4rem;padding:.15rem}
 .mini-qr svg,.qr svg{display:block;width:100%;height:100%}
-main{position:relative;padding:.6rem 2.4rem;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+main{position:relative;padding:.6rem 2.4rem;display:flex;flex-direction:column;justify-content:center;justify-content:safe center;overflow:hidden}
 footer{padding:.6rem 2.4rem 1rem;display:flex;flex-direction:column;gap:.5rem;align-items:center}
 .ctl{display:flex;gap:.8rem;flex-wrap:wrap;justify-content:center}
 .ctl button{position:relative;border:0;border-radius:2rem;padding:.7rem 1.6rem;font-weight:800;font-size:1.05rem;background:var(--gold);color:#1d1400;box-shadow:0 .3rem 0 rgba(0,0,0,.3)}
@@ -63,6 +63,9 @@ section.lobby{display:grid;grid-template-columns:1.15fr 1fr;gap:3rem;align-items
 .demo-link a{color:var(--ice)}
 .roster ul{list-style:none;margin:0 0 1rem;padding:0;display:grid;gap:.5rem}
 .roster li{display:flex;justify-content:space-between;align-items:center;background:var(--panel);border-radius:.8rem;padding:.7rem 1.1rem;font-size:1.3rem;font-weight:800}
+.roster ul.many{grid-template-columns:1fr 1fr;gap:.35rem}
+.roster ul.many li{font-size:1rem;padding:.4rem .8rem;flex-wrap:wrap;gap:.2rem .8rem}
+.roster ul.many .acts{font-size:.7rem;gap:.6rem}
 .roster li.out{opacity:.4;text-decoration:line-through}
 .roster .acts{display:flex;gap:1rem;font-size:.8rem;font-weight:400}
 .crown{font-style:normal;font-size:.75rem;background:var(--gold);color:#1d1400;border-radius:1rem;padding:.1rem .6rem;margin-left:.6rem;vertical-align:middle}
@@ -180,6 +183,11 @@ section.lobby{display:grid;grid-template-columns:1.15fr 1fr;gap:3rem;align-items
 .scores table{margin:1rem auto;border-collapse:collapse;font-size:1.45rem;min-width:50rem}
 .scores th{font-size:.85rem;text-transform:uppercase;letter-spacing:.1em;color:var(--mute);padding:.4rem 1rem}
 .scores td{padding:.55rem 1rem;border-top:1px solid var(--line)}
+.scores table.many{font-size:1.05rem}
+.scores table.many td{padding:.12rem 1rem}
+.scores.many h1{font-size:2.2rem;margin:0 0 .2rem}
+.scores.many table{margin:.3rem auto}
+.scores.many th{padding:.2rem 1rem}
 .scores tr.lead td{color:var(--gold);font-weight:800}
 </style>
 </head>

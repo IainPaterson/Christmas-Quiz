@@ -560,7 +560,9 @@
   function millPrompt(p) {
     const m = mi(), h = m.hs;
     const inGame = m.remaining.includes(p) || m.played.includes(p) || (h && h.pid === p);
-    if (!inGame) return watch('Next game', 'You joined mid-game, so you’ll play in the next one. You can still vote when the audience is asked.');
+    // Late arrivals can still vote in Ask the Audience and be phoned as a friend
+    const helping = h && ((m.phase === 'hs-ata' && p !== h.pid) || (m.phase === 'hs-paf' && h.paf && h.paf.friend === p));
+    if (!inGame && !helping) return watch('Next game', 'You joined mid-game, so you’ll play in the next one. You can still vote when the audience is asked.');
     switch (m.phase) {
       case 'intro': return watch('Christmas Millionaire', 'First up: Fastest Finger First. Get your finger ready!');
       case 'fff': {
@@ -682,7 +684,7 @@
       </div>
       <div class="roster">
         <h2>${ps.length ? plural(activePids().length, 'player') : 'Waiting for players…'}</h2>
-        <ul>${ps.map((p) => `<li class="${S.players[p].out ? 'out' : ''}">
+        <ul class="${ps.length > 8 ? 'many' : ''}">${ps.map((p) => `<li class="${S.players[p].out ? 'out' : ''}">
           <span class="nm">${esc(nm(p))}${S.controller === p ? ' <em class="crown">Quizmaster</em>' : ''}${S.players[p].online ? '' : ' <em class="off">offline</em>'}</span>
           <span class="acts">${S.controller !== p && !S.players[p].out ? `<button class="link" data-cmd="ctl:${p}">Make quizmaster</button>` : ''}<button class="link" data-cmd="out:${p}">${S.players[p].out ? 'Bring back' : 'Remove'}</button></span>
         </li>`).join('')}</ul>
@@ -694,9 +696,9 @@
 
   function scoresView() {
     const rows = activePids().map((p) => ({ p, ...tot(p), all: tot(p).chase + tot(p).mill })).sort((a, b) => b.all - a.all || b.arm - a.arm);
-    return `<section class="scores">
+    return `<section class="scores ${rows.length > 8 ? 'many' : ''}">
       <h1>Tonight’s winnings</h1>
-      <table><thead><tr><th></th><th>Player</th><th>The Chase</th><th>Millionaire</th><th>Total</th><th>Armchair points</th></tr></thead>
+      <table class="${rows.length > 8 ? 'many' : ''}"${rows.length > 14 ? ` style="font-size:${(17 / rows.length).toFixed(2)}rem"` : ''}><thead><tr><th></th><th>Player</th><th>The Chase</th><th>Millionaire</th><th>Total</th><th>Armchair points</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr class="${i === 0 && r.all + r.arm > 0 ? 'lead' : ''}"><td>${i + 1}</td><td>${esc(nm(r.p))}</td><td>${money(r.chase)}</td><td>${money(r.mill)}</td><td><b>${money(r.all)}</b></td><td>${r.arm}</td></tr>`).join('')}</tbody></table>
       <p class="hint">Armchair points: one for every right answer while playing along from the sofa.</p>
     </section>`;
