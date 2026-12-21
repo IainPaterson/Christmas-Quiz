@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3a2c">
+<title>Christmas Quiz</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%230f3a2c%22/%3E%3Ctext x=%2216%22 y=%2223%22 font-size=%2220%22 text-anchor=%22middle%22 fill=%22%23f6c94f%22 font-family=%22Arial Black%22%3EQ%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#0f3a2c;--bg2:#081f17;--ink:#fff8ec;--mute:#cfe3d8;--gold:#f6c94f;--red:#e8414f;--ice:#8fd8ff;--panel:rgba(255,255,255,.08);--line:rgba(255,255,255,.2);--disp:'Archivo',Impact,'Arial Black',sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{background:linear-gradient(180deg,var(--bg),var(--bg2)) fixed;color:var(--ink);font:400 17px/1.4 Figtree,system-ui,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#app{max-width:520px;margin:0 auto;padding:12px 14px 28px;display:flex;flex-direction:column;gap:12px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.logo{font-family:var(--disp);font-weight:900;color:var(--gold);font-size:17px;letter-spacing:.02em}
+.who{display:flex;align-items:center;gap:8px}
+.room{background:var(--panel);border-radius:8px;padding:2px 8px;font-weight:800;letter-spacing:.1em;color:var(--ink)}
+.qm{font-style:normal;background:var(--gold);color:#1d1400;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:800}
+.link{background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;font-weight:600}
+.timer{display:flex;align-items:center;gap:10px}
+.timer .bar{flex:1;height:10px;border-radius:10px;background:var(--panel);overflow:hidden}
+.timer .bar i{display:block;height:100%;background:var(--gold);border-radius:10px;transition:width .2s linear}
+.timer .bar.low i{background:var(--red)}
+.timer b{font-family:var(--disp);font-size:22px;min-width:2.2em;text-align:right;font-variant-numeric:tabular-nums}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px 18px}
+.card h1{font-family:var(--disp);font-weight:900;font-stretch:112%;font-size:30px;line-height:1.05;margin:0 0 8px}
+.card p{margin:6px 0;color:var(--mute)}
+.card.watch{text-align:center;padding:36px 18px}
+.card.good{background:#14673b;border-color:#8ff0b5}
+.card.bad{background:#7d1a24;border-color:#ff98a2}
+.card.info{background:rgba(246,201,79,.14);border-color:rgba(246,201,79,.5)}
+.card.good p,.card.bad p{color:#fff}
+.kicker{font-weight:800;text-transform:uppercase;letter-spacing:.12em;font-size:13px;color:var(--gold);margin-bottom:4px}
+.cat{font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.1em}
+.q{font-size:21px;line-height:1.25;margin:6px 0 14px;font-weight:800}
+.opts{display:grid;gap:10px}
+.opt{display:flex;align-items:center;gap:12px;text-align:left;min-height:58px;padding:12px 16px;border-radius:16px;border:2px solid var(--line);background:rgba(0,0,0,.25);font-size:18px;font-weight:600}
+.fast .opt{min-height:66px;font-size:20px}
+.opt .l{font-family:var(--disp);font-weight:900;color:var(--gold);font-size:20px;min-width:1.2em}
+.opt.sel{background:#f08c1c;border-color:#ffd08a}
+.opt.sel .l{color:#fff}
+.opt.gone{opacity:.2}
+.opt:disabled:not(.sel){opacity:.55}
+.opt:active:not(:disabled){transform:scale(.98)}
+.big{display:block;width:100%;min-height:56px;margin-top:10px;padding:12px 16px;border-radius:16px;border:2px solid var(--line);background:rgba(0,0,0,.25);font-size:18px;font-weight:800;text-align:left}
+.big small{display:block;font-weight:400;font-size:14px;color:var(--mute);margin-top:2px}
+.big.go{background:var(--gold);color:#1d1400;border-color:var(--gold);text-align:center}
+.big.quiet{background:none;text-align:center}
+.big.chosen{background:#f08c1c;border-color:#ffd08a}
+.big:disabled:not(.chosen){opacity:.5}
+.choices{margin-top:8px}
+.confirm .pick{font-size:22px;font-weight:800;background:#f08c1c;border-radius:16px;padding:14px 16px;margin:8px 0}
+.note{font-size:14px;color:var(--mute);text-align:center;margin-top:12px!important}
+.info{background:rgba(143,216,255,.15);border-radius:12px;padding:8px 12px;color:var(--ink)!important;font-weight:600}
+.life{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.life button{min-height:52px;border-radius:14px;border:2px solid var(--gold);background:none;color:var(--gold);font-weight:800;font-size:14px;padding:6px}
+.life button:disabled{opacity:.25;text-decoration:line-through}
+.life button.armed,.walk.armed,.qm-btns .armed{background:var(--gold);color:#1d1400}
+.walk{display:block;width:100%;margin-top:10px;min-height:48px;border-radius:14px;border:1px dashed var(--line);background:none;color:var(--mute);font-weight:600}
+.row2{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+.src{display:inline-block;margin-top:12px;color:#fff;font-size:14px;font-weight:600}
+label{display:block;font-weight:800;margin:10px 0 6px}
+input{width:100%;font:inherit;font-size:20px;padding:14px;border-radius:14px;border:2px solid var(--line);background:rgba(0,0,0,.3);color:var(--ink)}
+#rc{text-transform:uppercase;letter-spacing:.3em;font-family:var(--disp);font-size:28px;text-align:center}
+.err{background:var(--red);color:#fff;font-weight:800;border-radius:12px;padding:10px 12px;margin:0}
+.qm-panel{border:2px dashed rgba(246,201,79,.5);border-radius:18px;padding:12px}
+.qm-btns{display:grid;gap:8px;margin-top:6px}
+.qm-btns button{min-height:50px;border-radius:14px;border:0;background:rgba(246,201,79,.18);color:var(--ink);font-weight:800;font-size:16px}
+.qm-btns button.danger{background:none;border:1px solid var(--line);color:var(--mute);font-weight:600}
+.qm-btns button.danger.armed{background:var(--red);color:#fff}
+</style>
+</head>
+<body>
+<div id="app"><section class="card watch"><h1>Christmas Quiz</h1><p>Loading…</p></section></div>
+<script src="config.js"></script>
+<script src="lib/firebase-app-compat.js"></script>
+<script src="lib/firebase-database-compat.js"></script>
+<script src="lib/morphdom-umd.min.js"></script>
+<script src="shared.js"></script>
+<script src="play.js"></script>
+</body>
+</html>
