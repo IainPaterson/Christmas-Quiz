@@ -8,6 +8,39 @@
     queen: { id: 'queen', name: 'The Snow Queen', blurb: 'Cold and clever. A fair fight.', acc: 0.72, think: [3, 5] },
     krampus: { id: 'krampus', name: 'Krampus', blurb: 'Ruthless. Bring your A-game.', acc: 0.82, think: [2.5, 4.5] },
   };
+  // Original lines for each Chaser, picked at random at key moments
+  const LINES = {
+    frost: {
+      intro: ['I’ll nip at your heels, not your nose. Probably.', 'A little chill never hurt anyone. Much.', 'Wrap up warm. You’ll need it.', 'Cold hands, cold heart, cold hard facts.', 'Let’s see whose brain freezes first.'],
+      offer: ['Go on, take the big money. I’m only a light frost.', 'The high road is icy. Mind how you go.', 'Play it safe, or skate on thin ice?'],
+      caught: ['Frostbitten! Better luck next winter.', 'Got you. Pop the kettle on and warm up.', 'Iced! No hard feelings.'],
+      home: ['Well, that’s a thaw I didn’t see coming.', 'Home and toasty. Well played.', 'You slipped past me. Respect.'],
+      fc: ['Two minutes to freeze you out. Here I come.', 'Not bad. Now watch me nip at your heels.'],
+      push: ['Brr! You’ve warmed up.', 'Ooh, that stung a little.'],
+      cwin: ['Snowed under! Thanks for playing.', 'Frost wins this round. Mince pie, anyone?'],
+      twin: ['Melted! Fair play to you all.', 'You lot are too hot for me. Merry Christmas!'],
+    },
+    queen: {
+      intro: ['You may approach the throne. Briefly.', 'I have frozen better players than you.', 'My heart is ice. So is my general knowledge.', 'Do try to keep up.', 'How quaint. Another challenger.'],
+      offer: ['My offer is generous. My patience is not.', 'Choose wisely. I never forgive, and rarely forget.', 'Greed suits you. Take the money.'],
+      caught: ['Ice to meet you. Now leave.', 'Frozen solid. Next!', 'To the palace dungeon with you.'],
+      home: ['Hmph. A rare lapse on my part.', 'Enjoy your little victory. It won’t last.', 'The ice cracked. It shan’t happen again.'],
+      fc: ['Your little team has built a snowman. I shall knock it down.', 'Two minutes. More than enough.'],
+      push: ['An irritation. Nothing more.', 'How very tiresome.'],
+      cwin: ['The kingdom remains mine.', 'Winter is eternal. So is my winning streak.'],
+      twin: ['This is merely a temporary thaw.', 'Impossible. Enjoy it while it lasts.'],
+    },
+    krampus: {
+      intro: ['I’ve checked my list. You’re on the naughty side.', 'Ho ho… no.', 'Santa gives presents. I take them back.', 'I can smell fear. And mince pies.', 'Let’s see how naughty your general knowledge is.'],
+      offer: ['Go on. Be greedy. I love greedy.', 'Big money? Big sack. Your choice.', 'Take the low offer, little elf. If you dare.'],
+      caught: ['Into the sack with you!', 'Naughty list. Permanently.', 'Coal for you this year!'],
+      home: ['You got lucky. Krampus doesn’t forget.', 'Grr. Enjoy it while it lasts.', 'Fine. Keep your money. For now.'],
+      fc: ['Two minutes. Count your steps while you still can.', 'Run, little elves. Run!'],
+      push: ['GRRR. Enjoy it while it lasts.', 'You’ll pay for that one.'],
+      cwin: ['Back to the mountains with a full sack!', 'Naughty, every last one of you.'],
+      twin: ['Fine. FINE. Same time next year.', 'This isn’t over. I’ll be back next Christmas.'],
+    },
+  };
   const LADDER = [100, 200, 300, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 125000, 250000, 500000, 1000000];
   const SP = Math.max(1, +XQ.params.get('speed') || 1); // testing only: ?speed=10 runs every clock 10x faster
   const D = (ms) => ms / SP;
@@ -15,10 +48,13 @@
   for (const k in T) T[k] /= SP;
   const HOME = 8; // board rows 0..8: Chaser starts on 0, home is 8
   const STORE = 'xq-host-v1' + (XQ.demo ? '-demo' : '');
+  const BEAT = 'xq-beat' + (XQ.demo ? '-demo' : ''); // when the TV page was last running
   const USED = 'xq-used-v1'; // shared with demo mode, so anything seen in a rehearsal is retired on this laptop
 
   let BANK, net, room, now, S;
   let used = new Set(XQ.ls.get(USED, []));
+  const seenEvts = new Set();
+  let dead = false; // set while the page is reloading into a new room
   let lastPub = '', lastSave = '', lastHtml = '', armed = null, lastTickSec = null, netErr = '', wakeLock = null;
 
   /* ---------------- boot ---------------- */
@@ -30,15 +66,20 @@
     now = net.now;
     S = XQ.ls.get(STORE, null);
     if (!S || S.ver !== 1) S = fresh(XQ.roomCode());
+    if (!S.recent) { S.recent = []; S.evFrom = S.lastEvt || ''; }
+    S.recent.forEach((k) => seenEvts.add(k));
+    // The TV page was closed or refreshed mid-game: come back paused, with the clock as it was
+    const beat = XQ.ls.get(BEAT, 0);
+    if (beat && inGame() && !S.paused) S.paused = { at: beat };
     room = net.room(S.code);
     room.onPlayers(syncPlayers);
-    room.onEvent(S.lastEvt, onEvent);
+    room.onEvent(S.evFrom, onEvent);
     setInterval(tick, 200);
     tick();
   }
 
   function fresh(code) {
-    return { ver: 1, code, players: {}, joinOrder: [], controller: null, screen: 'lobby', seq: 0, lastEvt: '', totals: {}, chase: null, mill: null, sound: true };
+    return { ver: 1, code, players: {}, joinOrder: [], controller: null, screen: 'lobby', seq: 0, recent: [], evFrom: '', totals: {}, chase: null, mill: null, sound: true, music: true, paused: null, proxy: null };
   }
 
   /* ---------------- helpers ---------------- */
@@ -49,6 +90,66 @@
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const sfx = (n) => S.sound && XQ.sfx(n);
   const saveUsed = () => XQ.ls.set(USED, [...used]);
+  const inGame = () => (S.screen === 'chase' && S.chase && S.chase.phase !== 'fc-done') || (S.screen === 'mill' && S.mill && S.mill.phase !== 'over');
+
+  /* ---------------- pause / resume ---------------- */
+  function pause() { if (!S.paused && inGame()) { S.paused = { at: now() }; XQ.tension(false); sfx('tock'); } }
+  const viewNow = () => (S.paused ? S.paused.at : now()); // what the TV draws stands still while paused
+  function resume() {
+    if (!S.paused) return;
+    const d = now() - S.paused.at;
+    S.paused = null;
+    const shift = (o, keys) => o && keys.forEach((k) => { if (typeof o[k] === 'number') o[k] += d; });
+    const c = S.chase, m = S.mill;
+    if (c) { shift(c.cb, ['ends']); shift(c.h2h, ['ends', 'cAt', 'rev']); shift(c.fc, ['ends', 'due', 'pends']); }
+    if (m) { shift(m.fff, ['start', 'ends', 'rev']); if (m.hs) { shift(m.hs, ['ataEnds', 'lockAt', 'rev']); shift(m.hs.paf, ['ends']); } }
+    sfx('tick');
+  }
+
+  /* ---------------- quizmaster answering for someone else ---------------- */
+  function activeFor() {
+    const c = S.chase, m = S.mill;
+    if (S.screen === 'chase' && c && ['cb-ready', 'cb', 'offer', 'h2h'].includes(c.phase)) return c.order[c.idx];
+    if (S.screen === 'mill' && m && m.hs) {
+      if (['hs-intro', 'hs-q', 'hs-paf-pick', 'hs-reveal'].includes(m.phase)) return m.hs.pid;
+      if (m.phase === 'hs-paf' && m.hs.paf) return m.hs.paf.friend;
+    }
+    return null;
+  }
+  // Whose turn it is overall, including the moments when they have nothing to tap
+  function turnOwner() {
+    const c = S.chase, m = S.mill;
+    if (S.screen === 'chase' && c && ['cb-ready', 'cb', 'cb-done', 'offer', 'h2h'].includes(c.phase)) return c.order[c.idx];
+    if (S.screen === 'mill' && m && m.hs && ['hs-intro', 'hs-q', 'hs-lock', 'hs-ata', 'hs-paf-pick', 'hs-paf', 'hs-reveal'].includes(m.phase)) return m.hs.pid;
+    return null;
+  }
+  // The override lasts all turn, but only takes over the quizmaster's phone when that player has something to tap
+  const proxyNow = () => (S.proxy && S.proxy === activeFor() ? S.proxy : null);
+
+  /* ---------------- atmosphere: Chaser lines and on-screen effects ---------------- */
+  function say(e) {
+    const pool = (LINES[S.chase.chaser] || {})[e] || [];
+    if (pool.length) S.chase.say = { e, text: pool[Math.floor(Math.random() * pool.length)], at: now() };
+  }
+  function fx(type) {
+    try {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const box = document.getElementById('fx');
+      if (!box) return;
+      if (type === 'flash') { const d = document.createElement('div'); d.className = 'flash'; box.appendChild(d); setTimeout(() => d.remove(), 1000); return; }
+      const n = type === 'big' ? 170 : 80, cols = ['#f6c94f', '#e8414f', '#8fd8ff', '#ffffff', '#2fbf6a'];
+      for (let i = 0; i < n; i++) {
+        const c = document.createElement('i');
+        c.className = 'conf';
+        c.style.left = Math.random() * 100 + 'vw';
+        c.style.background = cols[i % cols.length];
+        c.style.animationDelay = Math.random() * (type === 'big' ? 1.6 : 0.8) + 's';
+        c.style.animationDuration = 2.4 + Math.random() * 2 + 's';
+        box.appendChild(c);
+        setTimeout(() => c.remove(), 6000);
+      }
+    } catch (e) {}
+  }
 
   function pickQ(diffs) {
     for (const d of [...diffs, 1, 2, 3]) {
@@ -89,12 +190,15 @@
   }
 
   function onEvent(key, ev) {
-    if (!ev || (S.lastEvt && key <= S.lastEvt)) return;
-    S.lastEvt = key;
-    const pid = ev.pid;
+    // Answers sent at almost the same moment can arrive out of order, so check each one off a list
+    if (!ev || seenEvts.has(key) || (S.evFrom && key <= S.evFrom)) return;
+    seenEvts.add(key); S.recent.push(key);
+    if (S.recent.length > 200) { S.recent.sort(); S.evFrom = S.recent.shift(); }
+    let pid = ev.pid;
     if (!pid || !S.players[pid]) return;
-    if (ev.type === 'cmd') { if (pid === S.controller && !/^(ctl|out|newroom|sound)\b/.test(ev.id)) command(ev.id); return; }
-    if (ev.type !== 'in') return;
+    if (ev.type === 'cmd') { if (pid === S.controller && !/^(ctl|out|newroom|sound|music|nextctl)\b/.test(ev.id)) command(ev.id); return; }
+    if (ev.type !== 'in' || S.paused) return;
+    if (pid === S.controller) pid = proxyNow() || pid;
     if (S.screen === 'chase') chaseIn(pid, ev);
     else if (S.screen === 'mill') millIn(pid, ev);
   }
@@ -103,12 +207,17 @@
   function command(id) {
     const [a, b] = String(id).split(':');
     const c = S.chase, m = S.mill;
+    if (S.paused && !['resume', 'menu', 'sound', 'music', 'nextctl', 'ctl', 'proxy', 'unproxy'].includes(a)) return;
     switch (a) {
-      case 'chase': if (activePids().length) S.screen = 'chase-setup'; break;
+      case 'pause': pause(); break;
+      case 'resume': resume(); break;
+      case 'proxy': { const af = activeFor(); if (af && af !== S.controller) S.proxy = af; break; }
+      case 'unproxy': S.proxy = null; break;
+      case 'chase': if (S.screen === 'lobby' && activePids().length) S.screen = 'chase-setup'; break;
       case 'chaser': if (S.screen === 'chase-setup' && CHASERS[b]) chaseStart(b); break;
-      case 'mill': millStart(); break;
-      case 'scores': S.screen = 'scores'; break;
-      case 'menu': S.screen = 'lobby'; S.chase = null; S.mill = null; break;
+      case 'mill': if (S.screen === 'lobby') millStart(); break;
+      case 'scores': if (!inGame()) S.screen = 'scores'; break;
+      case 'menu': S.screen = 'lobby'; S.chase = null; S.mill = null; S.paused = null; S.proxy = null; break;
       case 'cb-go': if (S.screen === 'chase' && c.phase === 'cb-ready') cbGo(); break;
       case 'cb-stop': if (S.screen === 'chase' && c.phase === 'cb') cbEnd(); break;
       case 'skip': if (S.screen === 'chase' && c.phase === 'cb-ready') { c.res[cur()] = { cash: 0, home: false, skipped: true }; nextPlayer(); } break;
@@ -123,14 +232,16 @@
       case 'hs-random': if (S.screen === 'mill' && m.phase === 'fff-reveal' && !m.fff.winner && m.remaining.length) hsIntro(m.remaining[Math.floor(Math.random() * m.remaining.length)]); break;
       case 'hs-go': if (S.screen === 'mill' && m.phase === 'hs-intro') hsNext(); break;
       case 'ata-end': if (S.screen === 'mill' && m.phase === 'hs-ata') ataClose(); break;
-      case 'paf-end': if (S.screen === 'mill' && m.phase === 'hs-paf') m.phase = 'hs-q'; break;
+      case 'paf-end': if (S.screen === 'mill' && m.phase === 'hs-paf') { m.hs.paf.done = true; m.phase = 'hs-q'; } break;
       case 'hs-next': if (S.screen === 'mill' && m.phase === 'hs-reveal') hsAfterReveal(); break;
       case 'mill-over': if (S.screen === 'mill' && m.phase === 'hs-end') m.phase = 'over'; break;
       // TV-only lobby actions
       case 'ctl': if (S.players[b]) S.controller = b; break;
       case 'out': if (S.players[b] && S.screen === 'lobby') { S.players[b].out = !S.players[b].out; if (S.controller === b) S.controller = activePids()[0] || null; } break;
-      case 'newroom': XQ.ls.set(STORE, fresh(XQ.roomCode())); location.reload(); break;
+      case 'newroom': dead = true; XQ.ls.set(STORE, fresh(XQ.roomCode())); location.reload(); break;
       case 'sound': S.sound = !S.sound; break;
+      case 'music': S.music = S.music === false; break;
+      case 'nextctl': { const a2 = activePids(); if (a2.length) { S.controller = a2[(a2.indexOf(S.controller) + 1) % a2.length]; S.proxy = null; } break; }
     }
   }
 
@@ -138,6 +249,7 @@
     const L = [];
     const add = (id, label, opt = {}) => L.push({ id, label, ...opt });
     const c = S.chase, m = S.mill;
+    if (S.paused) { add('resume', 'Resume the game'); proxyControls(add); add('menu', 'Quit to menu', { quiet: true, danger: true }); return L; }
     if (S.screen === 'lobby') {
       if (activePids().length) { add('chase', 'Play The Christmas Chase'); add('mill', 'Play Christmas Millionaire'); }
       add('scores', 'Scoreboard', { quiet: true });
@@ -151,12 +263,11 @@
       if (p === 'cb-ready') { add('cb-go', 'Start the Cash Builder'); add('skip', `Skip ${nm(cur())}`, { quiet: true }); }
       if (p === 'cb') add('cb-stop', 'Stop the clock', { quiet: true, danger: true });
       if (p === 'cb-done') add('offer', 'On to the head-to-head');
-      if (p === 'offer') { add('pick:mid', 'Choose middle for them', { quiet: true }); }
       if (p === 'h2h-done') add('next', c.idx + 1 < c.order.length ? `Next up: ${nm(c.order[c.idx + 1])}` : 'On to the Final Chase');
       if (p === 'fc-intro') add('fc-go', 'Start the team’s two minutes');
       if (p === 'fc-team-done') add('fc-chase', `Start ${chaser().name}’s two minutes`);
       if (p === 'fc-done') { add('scores', 'Scoreboard'); add('menu', 'Back to the menu'); }
-      if (p !== 'fc-done') add('menu', 'Quit to menu', { quiet: true, danger: true });
+      if (p !== 'fc-done') { gameExtras(add); add('menu', 'Quit to menu', { quiet: true, danger: true }); }
     } else if (S.screen === 'mill') {
       const p = m.phase;
       if (p === 'intro') add('fff', 'Fastest Finger First');
@@ -166,11 +277,20 @@
       if (p === 'hs-ata') add('ata-end', 'Close the vote', { quiet: true });
       if (p === 'hs-paf') add('paf-end', 'Hang up', { quiet: true });
       if (p === 'hs-reveal') add('hs-next', m.hs.ok && m.hs.n < 15 ? `Next question for ${money(LADDER[m.hs.n])}` : 'Continue');
-      if (p === 'hs-end') m.remaining.length ? add('fff', 'Next: Fastest Finger First') : add('mill-over', 'Final results');
+      if (p === 'hs-end') m.remaining.length ? add('fff', m.remaining.length === 1 ? `Next: ${nm(m.remaining[0])} to the hot seat` : 'Next: Fastest Finger First') : add('mill-over', 'Final results');
       if (p === 'over') { add('scores', 'Scoreboard'); add('menu', 'Back to the menu'); }
-      if (p !== 'over') add('menu', 'Quit to menu', { quiet: true, danger: true });
+      if (p !== 'over') { gameExtras(add); add('menu', 'Quit to menu', { quiet: true, danger: true }); }
     }
     return L;
+  }
+  function proxyControls(add) {
+    const af = activeFor();
+    if (af && af !== S.controller && af !== S.proxy) add('proxy', `Answer for ${nm(af)}`, { quiet: true });
+    if (S.proxy) add('unproxy', `Stop answering for ${nm(S.proxy)}`, { quiet: true });
+  }
+  function gameExtras(add) {
+    proxyControls(add);
+    add('pause', 'Pause', { quiet: true });
   }
 
   /* ================= THE CHASE ================= */
@@ -183,7 +303,7 @@
     if (!order.length) return;
     S.chase = { chaser: cid, order, idx: 0, phase: 'cb-ready', res: {}, pot: 0, k: nk() };
     S.screen = 'chase';
-    sfx('sting');
+    say('intro'); sfx('bells');
   }
   function cbGo() {
     const c = ch();
@@ -199,6 +319,7 @@
     const lo = cash < 2000 ? -1000 : Math.max(500, Math.round((cash * rand(0.1, 0.4)) / 500) * 500);
     c.h2h = { offers: { hi, mid: cash, lo } };
     c.phase = 'offer'; c.k = nk();
+    say('offer'); sfx('sting');
   }
   function h2hStart(choice) {
     const c = ch(), h = c.h2h;
@@ -235,12 +356,12 @@
     c.phase = 'h2h-done';
     Object.assign(c.res[cur()], { home, amount: h.amount });
     if (home) c.pot += h.amount;
-    sfx(home ? 'win' : 'caught');
+    say(home ? 'home' : 'caught'); sfx(home ? 'win' : 'caught'); fx(home ? 'confetti' : 'flash');
   }
   function nextPlayer() {
     const c = ch();
     c.idx++; c.cb = null; c.h2h = null; c.k = nk();
-    if (c.idx >= c.order.length) fcIntro(); else c.phase = 'cb-ready';
+    if (c.idx >= c.order.length) fcIntro(); else { c.phase = 'cb-ready'; say('intro'); }
   }
   function fcIntro() {
     const c = ch();
@@ -263,7 +384,7 @@
     const c = ch(), f = c.fc;
     c.phase = 'fc-done'; f.won = won; f.q = null; f.leftMs = Math.max(0, f.ends - now());
     if (won && f.pot > 0) { f.share = f.pot / f.team.length; for (const p of f.team) tot(p).chase += f.share; }
-    sfx(won ? 'win' : 'caught');
+    say(won ? 'twin' : 'cwin'); sfx(won ? 'fanfare' : 'caught'); fx(won ? 'big' : 'flash');
   }
 
   function chaseIn(pid, ev) {
@@ -293,7 +414,7 @@
       fcNext();
     } else if (c.phase === 'fc-chaser' && f.stage === 'push' && ev.k === f.pk && ev.v !== f.cpick) {
       const ok = ev.v === f.q.ans;
-      if (ok) { if (f.cs > 0) f.cs--; else f.steps++; }
+      if (ok) { if (f.cs > 0) f.cs--; else f.steps++; say('push'); }
       f.toast = { ok, who: pid, push: true, a: f.q.opts[f.q.ans], at: now() };
       sfx(ok ? 'good' : 'bad');
       fcResume();
@@ -309,18 +430,18 @@
       if (h.stage === 'reveal') {
         const d = t - h.rev;
         if (d >= D(1600) && !h.s1) { h.s1 = 1; sfx(h.pick === h.q.ans ? 'good' : 'bad'); }
-        if (d >= D(3200) && !h.s2) { h.s2 = 1; if (h.cpick === h.q.ans) sfx('tick'); }
+        if (d >= D(3200) && !h.s2) { h.s2 = 1; if (h.nc > h.cpos) sfx('cstep'); else if (h.np > h.pos) sfx('step'); }
         if (d >= D(5600)) h2hAdvance();
       }
     }
-    if (c.phase === 'fc-team' && t >= c.fc.ends) { c.phase = 'fc-team-done'; c.fc.q = null; sfx('sting'); }
+    if (c.phase === 'fc-team' && t >= c.fc.ends) { c.phase = 'fc-team-done'; c.fc.q = null; say('fc'); sfx('sting'); }
     if (c.phase === 'fc-chaser') {
       const f = c.fc;
       if (f.stage === 'think') {
         if (t >= f.ends) return fcEnd(true);
         if (t >= f.due) {
           if (f.cpick === f.q.ans) {
-            f.cs++; f.toast = { chaser: true, ok: true, a: f.q.opts[f.q.ans], at: t }; sfx('tick');
+            f.cs++; f.toast = { chaser: true, ok: true, a: f.q.opts[f.q.ans], at: t }; sfx('cstep');
             if (f.cs >= f.steps) return fcEnd(false);
             fcCNext();
           } else {
@@ -340,14 +461,14 @@
     const r = shuffle(activePids());
     if (!r.length) return;
     S.mill = { remaining: r, res: {}, phase: 'intro', played: [] };
-    S.screen = 'mill'; sfx('sting');
+    S.screen = 'mill'; sfx('bells');
   }
   function fffStart() {
     const m = mi();
     if (!m.remaining.length) return;
     if (m.remaining.length === 1) return hsIntro(m.remaining[0]);
     const f = pickFFF();
-    m.fff = { id: f.id, q: f.q, items: f.items, src: f.src, disp: shuffle([0, 1, 2, 3]), k: nk(), ends: now() + T.fff * 1000, subs: {}, elig: [...m.remaining] };
+    m.fff = { id: f.id, q: f.q, items: f.items, src: f.src, disp: shuffle([0, 1, 2, 3]), k: nk(), start: now(), ends: now() + T.fff * 1000, subs: {}, elig: [...m.remaining] };
     m.phase = 'fff'; sfx('sting');
   }
   function fffReveal() {
@@ -355,7 +476,7 @@
     m.phase = 'fff-reveal'; f.rev = now();
     const right = f.elig.filter((p) => f.subs[p] && f.subs[p].ok).sort((a, b) => f.subs[a].ms - f.subs[b].ms);
     f.winner = right[0] || null;
-    sfx(f.winner ? 'win' : 'bad');
+    sfx(f.winner ? 'win' : 'bad'); if (f.winner) fx('confetti');
   }
   function hsIntro(pid) {
     const m = mi();
@@ -369,7 +490,7 @@
     const d = h.n <= 5 ? [1, 2] : h.n <= 10 ? [2, 3] : [3, 2];
     h.q = makeQ(pickQ(d), 4);
     Object.assign(h, { k: nk(), removed: [], pick: null, arm: {}, ata: null, paf: null, walked: false, ok: null, rev: null });
-    m.phase = 'hs-q';
+    m.phase = 'hs-q'; sfx('whoosh');
   }
   function ataClose() {
     const m = mi(), h = m.hs;
@@ -385,7 +506,11 @@
     h.ok = !h.walked && h.pick === h.q.ans;
     for (const [p, v] of Object.entries(h.arm)) if (v === h.q.ans) tot(p).arm++;
     if (h.walked) { h.final = h.banked; sfx('sting'); }
-    else if (h.ok) { h.banked = LADDER[h.n - 1]; if (h.n === 15) h.final = 1000000; sfx(h.n === 15 ? 'win' : 'good'); }
+    else if (h.ok) {
+      h.banked = LADDER[h.n - 1]; if (h.n === 15) h.final = 1000000;
+      sfx(h.n === 15 ? 'fanfare' : h.n === 5 || h.n === 10 ? 'win' : 'good');
+      if (h.n === 15) fx('big'); else if (h.n === 5 || h.n === 10) fx('confetti');
+    }
     else { h.final = h.n > 10 ? 32000 : h.n > 5 ? 1000 : 0; sfx('bad'); }
   }
   function hsAfterReveal() { const h = mi().hs; if (h.ok && h.n < 15) hsNext(); else hsEnd(); }
@@ -403,7 +528,11 @@
       const f = m.fff;
       if (ev.k !== f.k || !f.elig.includes(pid) || f.subs[pid]) return;
       const order = (Array.isArray(ev.v) ? ev.v : []).map((d) => f.disp[d]);
-      f.subs[pid] = { ok: order.length === 4 && order.every((x, i) => x === i), ms: Math.max(0, Math.min(+ev.ms || T.fff * 1000, T.fff * 1000)) };
+      // The phone times itself (so slow Wi-Fi isn't penalised), but a refreshed phone restarts its stopwatch: then use the TV's
+      let ms = +ev.ms || T.fff * 1000;
+      const tv = now() - f.start;
+      if (tv - ms > 2500) ms = tv;
+      f.subs[pid] = { ok: order.length === 4 && order.every((x, i) => x === i), ms: Math.max(0, Math.min(ms, T.fff * 1000)) };
       if (f.elig.every((p) => f.subs[p])) fffReveal();
       return;
     }
@@ -445,21 +574,34 @@
 
   /* ---------------- tick: deadlines, render, publish, save ---------------- */
   function tick() {
+    if (dead) return;
     const t = now();
     try {
-      if (S.screen === 'chase' && S.chase) chaseStep(t);
-      if (S.screen === 'mill' && S.mill) millStep(t);
+      if (!S.paused) {
+        if (S.screen === 'chase' && S.chase) chaseStep(t);
+        if (S.screen === 'mill' && S.mill) millStep(t);
+      }
+      if (S.proxy && (S.proxy === S.controller || (S.proxy !== activeFor() && S.proxy !== turnOwner()))) S.proxy = null;
+      const c = S.chase, m = S.mill;
+      const tense = !S.paused && ((S.screen === 'chase' && c && c.phase === 'h2h' && c.h2h.stage === 'ask') || (S.screen === 'mill' && m && ['hs-q', 'hs-ata', 'hs-paf', 'hs-paf-pick', 'hs-lock'].includes(m.phase)));
+      XQ.tension(tense && S.sound && S.music !== false);
     } catch (e) { console.error(e); }
     renderTV();
     const pub = JSON.stringify(buildPublic());
     if (pub !== lastPub) { lastPub = pub; Promise.resolve(room.setState(JSON.parse(pub))).then(() => { if (netErr) { netErr = ''; lastHtml = ''; } }, (e) => { netErr = 'Can’t save to Firebase: ' + (e && e.message ? e.message : e) + '. Check the database rules (README step 1).'; lastHtml = ''; lastPub = ''; }); }
     const s = JSON.stringify(S);
     if (s !== lastSave) { lastSave = s; XQ.ls.set(STORE, S); }
+    XQ.ls.set(BEAT, t);
     clocks();
   }
 
   /* ---------------- public state for the phones ---------------- */
   function timerInfo() {
+    const t = timerRaw();
+    if (t && S.paused) return { paused: Math.max(0, t.ends - S.paused.at), total: t.total };
+    return t;
+  }
+  function timerRaw() {
     const c = S.chase, m = S.mill;
     if (S.screen === 'chase' && c) {
       if (c.phase === 'cb') return { ends: c.cb.ends, total: T.cb * 1000 };
@@ -478,10 +620,15 @@
   function buildPublic() {
     const P = {
       v: 1, code: S.code, screen: S.screen, controller: S.controller,
-      players: activePids().map((p) => ({ pid: p, name: nm(p) })),
+      players: activePids().map((p) => ({ pid: p, name: nm(p), off: !S.players[p].online })),
       timer: timerInfo(), controls: controls().map(({ id, label, danger }) => ({ id, label, danger: !!danger })), prompts: {},
     };
-    for (const p of S.joinOrder) P.prompts[p] = S.players[p].out ? watch('Sitting out', 'The quizmaster has taken you out of the game.') : promptFor(p);
+    for (const p of S.joinOrder) {
+      if (S.players[p].out) P.prompts[p] = watch('Sitting out', 'The quizmaster has taken you out of the game.');
+      else if (S.paused) P.prompts[p] = watch('Paused', 'The quizmaster has paused the game. Hang tight!');
+      else if (p === S.controller && proxyNow()) P.prompts[p] = { ...promptFor(S.proxy), proxyFor: nm(S.proxy) };
+      else P.prompts[p] = promptFor(p);
+    }
     return P;
   }
 
@@ -536,16 +683,16 @@
       }
       case 'fc-intro': case 'fc-team-done': {
         const f = c.fc, mine = f.team.includes(p);
-        if (c.phase === 'fc-intro') return mine ? watch('You’re in the Final Chase', `Questions appear on your phone. First right tap wins a step. Head start: ${plural(f.head, 'step')}.`) : watch('The Final Chase', 'You were caught, so cheer on the team!');
+        if (c.phase === 'fc-intro') return mine ? watch('You’re in the Final Chase', `Questions appear on your phone. The team’s first tap counts, right or wrong. Head start: ${plural(f.head, 'step')}.`) : watch('The Final Chase', 'You were caught, so cheer on the team!');
         return watch(`The team made ${plural(f.steps, 'step')}`, mine ? `Now ${cz} chases. When the Chaser gets one wrong, you can push them back. Get ready!` : `${cz} needs ${f.steps} in two minutes.`);
       }
       case 'fc-team': {
         const f = c.fc;
-        return f.team.includes(p) ? mcPrompt(f.q, f.k, { note: `Team: ${plural(f.steps, 'step')} · first right tap wins!`, fast: true }) : watch('The Final Chase', `The team has ${plural(f.steps, 'step')}.`);
+        return f.team.includes(p) ? mcPrompt(f.q, f.k, { note: `Team: ${plural(f.steps, 'step')} · first tap counts!`, fast: true }) : watch('The Final Chase', `The team has ${plural(f.steps, 'step')}.`);
       }
       case 'fc-chaser': {
         const f = c.fc, mine = f.team.includes(p);
-        if (f.stage === 'push' && mine) return mcPrompt(f.q, f.pk, { removed: [f.cpick], title: 'Push back!', note: `${cz} got it wrong. First right tap pushes them back!`, fast: true });
+        if (f.stage === 'push' && mine) return mcPrompt(f.q, f.pk, { removed: [f.cpick], title: 'Push back!', note: `${cz} got it wrong. Get it right to push them back. First tap counts!`, fast: true });
         return watch(`${cz} is chasing`, `${f.cs} of ${f.steps}. ${mine ? 'Be ready to push back!' : ''}`);
       }
       case 'fc-done': {
@@ -608,7 +755,7 @@
         }
         return revealPrompt(h.q, h.arm[p] ?? null, true);
       }
-      case 'hs-end': return { kind: 'result', tone: 'info', title: `${p === h.pid ? 'You' : nm(h.pid)} won ${money(h.final)}`, msg: m.remaining.length ? 'Next: Fastest Finger First.' : 'That’s everyone!' };
+      case 'hs-end': return { kind: 'result', tone: 'info', title: `${p === h.pid ? 'You' : nm(h.pid)} won ${money(h.final)}`, msg: m.remaining.length > 1 ? 'Next: Fastest Finger First.' : m.remaining.length ? `Last up: ${nm(m.remaining[0])}.` : 'That’s everyone!' };
       case 'over': return watch('Game over', 'Results are on the TV.');
     }
     return watch('', '');
@@ -618,9 +765,12 @@
   function renderTV() {
     let html;
     try { html = view(); } catch (e) { console.error(e); html = `<main class="banner"><h1>Something went wrong</h1><p>${esc(e.message)}</p></main>`; }
+    const c = S.chase, m = S.mill;
+    const tenseLook = !S.paused && ((S.screen === 'mill' && m && m.phase === 'hs-lock') || (S.screen === 'chase' && c && c.phase === 'h2h' && c.h2h.stage === 'reveal' && now() - c.h2h.rev < D(3200)));
+    const cls = ({ 'chase-setup': 'chase', chase: 'chase', mill: 'mill' }[S.screen] || 'lobby') + (tenseLook ? ' tense' : '');
+    if (document.body.className !== cls) document.body.className = cls;
     if (html === lastHtml) return;
     lastHtml = html;
-    document.body.className = { 'chase-setup': 'chase', chase: 'chase', mill: 'mill' }[S.screen] || 'lobby';
     const next = document.createElement('div');
     next.id = 'app';
     next.innerHTML = html;
@@ -629,7 +779,8 @@
 
   function view() {
     const body = S.screen === 'lobby' ? lobbyView() : S.screen === 'scores' ? scoresView() : S.screen === 'chase-setup' ? chaserPickView() : S.screen === 'chase' ? chaseView() : millView();
-    return header() + `<main>${netErr ? `<div class="neterr">${esc(netErr)}</div>` : ''}${body}</main>` + footer();
+    const paused = S.paused ? `<div class="paused-ov"><b>Paused</b><p>Press Resume when everyone’s ready.</p></div>` : '';
+    return header() + `<main>${netErr ? `<div class="neterr">${esc(netErr)}</div>` : ''}${body}${paused}</main>` + footer();
   }
 
   function joinUrl() {
@@ -651,17 +802,18 @@
     const title = { lobby: 'Christmas Quiz Night', scores: 'Scoreboard', 'chase-setup': 'The Christmas Chase', chase: 'The Christmas Chase', mill: 'Christmas Millionaire' }[S.screen];
     return `<header>
       <div class="brand">${esc(title)}</div>
-      <div class="clock ${t ? '' : 'off'}">${t ? `<span class="secs" data-ends="${t.ends}"></span><span class="bar"><i data-ends="${t.ends}" data-total="${t.total}"></i></span>` : ''}</div>
+      <div class="clock ${t ? '' : 'off'}">${!t ? '' : t.paused != null ? `<span class="secs">${fmtSecs(Math.ceil(t.paused / 1000))}</span><span class="bar ${t.paused < 10000 ? 'low' : ''}"><i style="width:${((100 * t.paused) / t.total).toFixed(1)}%"></i></span>` : `<span class="secs" data-ends="${t.ends}"></span><span class="bar"><i data-ends="${t.ends}" data-total="${t.total}"></i></span>`}</div>
       ${S.screen === 'lobby' ? '' : `<div class="mini-join"><div class="mini-qr">${qrSvg(joinUrl())}</div><div>Join<br><b>${esc(S.code)}</b></div></div>`}
     </header>`;
   }
 
+  const fmtSecs = (s) => (s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : String(s));
   function footer() {
     const ctl = controls();
-    const who = S.controller ? `Quizmaster: <b>${esc(nm(S.controller))}</b>` : 'Quizmaster: the first person to join';
+    const who = S.controller ? `Quizmaster: <b>${esc(nm(S.controller))}</b>${S.screen !== 'lobby' && activePids().length > 1 ? ` (<button class="link" data-cmd="nextctl">change</button>)` : ''}` : 'Quizmaster: the first person to join';
     return `<footer>
       <div class="ctl">${ctl.map((c, i) => `<button data-cmd="${esc(c.id)}" class="${c.quiet ? 'quiet' : 'go'}${c.danger ? ' danger' : ''}${armed === c.id ? ' armed' : ''}">${armed === c.id ? 'Press again to confirm' : esc(c.label)}<small>${i < 9 ? i + 1 : ''}</small></button>`).join('')}</div>
-      <div class="meta">${who} · ${!XQ.audioReady && S.sound ? '<b class="demo">Click anywhere on this screen to turn the sound on</b>' : `<button class="link" data-cmd="sound">${S.sound ? 'Sound on' : 'Sound off'}</button>`} · <button class="link" data-act="fs">Full screen</button>${XQ.demo ? ' · <b class="demo">Demo mode</b>' : ''}</div>
+      <div class="meta">${who} · ${!XQ.audioReady && S.sound ? '<b class="demo">Click anywhere on this screen to turn the sound on</b>' : `<button class="link" data-cmd="sound">${S.sound ? 'Sound on' : 'Sound off'}</button>`} · <button class="link" data-cmd="music">${S.music === false ? 'Tension music off' : 'Tension music on'}</button> · <button class="link" data-act="fs">Full screen</button>${XQ.demo ? ' · <b class="demo">Demo mode</b>' : ''}</div>
     </footer>`;
   }
 
@@ -729,8 +881,14 @@
     </div>`;
   }
 
+  function sayHtml(events, maxAge) {
+    const c = S.chase, s = c && c.say;
+    if (!s || !events.includes(s.e) || (maxAge && viewNow() - s.at > maxAge)) return '';
+    const cz = chaser();
+    return `<div class="say ${cz.id}">${ICON[cz.id]}<span>“${esc(s.text)}”</span></div>`;
+  }
   function toastHtml(x, text) {
-    if (!x || now() - x.at > 1600) return '';
+    if (!x || viewNow() - x.at > 1600) return '';
     return `<div class="toast ${x.ok ? 'ok' : 'no'}">${text}</div>`;
   }
 
@@ -738,7 +896,7 @@
     const c = ch(), cz = chaser(), who = nm(cur());
     const czTag = `<span class="cz-tag ${cz.id}">${ICON[cz.id]}${esc(cz.name)}</span>`;
     switch (c.phase) {
-      case 'cb-ready': return `<section class="banner"><div class="kicker">Player ${c.idx + 1} of ${c.order.length}</div><h1>${esc(who)}</h1><p>Cash Builder: 60 seconds, £1,000 for every right answer.<br>Then a head-to-head against ${czTag}</p></section>`;
+      case 'cb-ready': return `<section class="banner"><div class="kicker">Player ${c.idx + 1} of ${c.order.length}</div><h1>${esc(who)}</h1><p>Cash Builder: 60 seconds, £1,000 for every right answer.<br>Then a head-to-head against ${czTag}</p>${sayHtml(['intro'])}</section>`;
       case 'cb': {
         const b = c.cb;
         return `<section class="cb"><div class="cb-side"><div class="kicker">${esc(who)}’s Cash Builder</div><div class="big-money">${money(b.cash)}</div><div class="tally">${b.right} right · ${b.wrong} wrong</div></div>
@@ -750,7 +908,7 @@
         const f = c.fc;
         return `<section class="banner"><div class="kicker">The Final Chase</div><h1>${f.pride ? 'Playing for pride' : money(f.pot)}</h1>
           <p>${f.pride ? 'Nobody made it home, so everyone plays for bragging rights.' : `${f.team.map(nm).map(esc).join(', ')} made it home.`}</p>
-          <p>Two minutes. Questions appear here and on the team’s phones: first right tap moves you a step.<br>Head start: <b>${plural(f.head, 'step')}</b>.</p></section>`;
+          <p>Two minutes. Questions appear here and on the team’s phones: the team’s first tap counts, right or wrong.<br>Head start: <b>${plural(f.head, 'step')}</b>.</p></section>`;
       }
       case 'fc-team': {
         const f = c.fc, t = f.toast;
@@ -759,7 +917,7 @@
       }
       case 'fc-team-done': {
         const f = c.fc;
-        return `<section class="banner"><div class="kicker">The team set a target of</div><h1 class="gold">${plural(f.steps, 'step')}</h1><p>${czTag} has two minutes to catch you.<br>When the Chaser gets one wrong, the team can push them back.</p></section>`;
+        return `<section class="banner"><div class="kicker">The team set a target of</div><h1 class="gold">${plural(f.steps, 'step')}</h1><p>${czTag} has two minutes to catch you.<br>When the Chaser gets one wrong, the team can push them back.</p>${sayHtml(['fc'])}</section>`;
       }
       case 'fc-chaser': {
         const f = c.fc, t = f.toast;
@@ -768,14 +926,14 @@
         if (t) tt = t.none ? 'No push-back' : t.chaser ? (t.ok ? `${esc(cz.name)}: right` : `${esc(cz.name)} said ${esc(t.a)}… wrong!`) : t.ok ? `${esc(nm(t.who))} pushed back!` : `${esc(nm(t.who))}: no, it was ${esc(t.a)}`;
         return `<section class="fc"><div class="fc-score">
             <div class="race"><div class="lane team"><span>Team</span><b>${f.steps}</b></div><div class="lane chaser"><span>${esc(cz.name)}</span><b>${f.cs}</b></div><div class="track"><i style="width:${pct}%"></i></div></div>
-            <div class="tally">${f.stage === 'push' ? '<b class="push">PUSH BACK! Team, tap now!</b>' : `${esc(cz.name)} is answering…`}</div></div>
+            <div class="tally">${f.stage === 'push' ? '<b class="push">PUSH BACK! Team, tap now!</b>' : `${esc(cz.name)} is answering…`}</div>${sayHtml(['push'], 3500)}</div>
           <div class="cb-main">${qCard(f.q, f.stage === 'push' ? { cross: f.cpick } : {})}${toastHtml(t ? { ...t, ok: t.chaser ? !t.ok : t.ok } : null, tt)}</div></section>`;
       }
       case 'fc-done': {
         const f = c.fc;
         return `<section class="banner ${f.won ? '' : 'lost'}"><div class="kicker">${f.won ? 'The team wins!' : 'Caught!'}</div>
           <h1 class="${f.won ? 'gold' : 'red'}">${f.won ? (f.pride ? 'Bragging rights!' : money(f.pot)) : `${esc(cz.name)} wins`}</h1>
-          <p>${f.won ? (f.pride ? `You held off ${esc(cz.name)} with ${plural(f.steps - f.cs, 'step')} to spare.` : `${money(f.share)} each for ${f.team.map(nm).map(esc).join(', ')}.`) : `${esc(cz.name)} caught you with ${fmtLeft(f)} left.`}</p></section>`;
+          <p>${f.won ? (f.pride ? `You held off ${esc(cz.name)} with ${plural(f.steps - f.cs, 'step')} to spare.` : `${money(f.share)} each for ${f.team.map(nm).map(esc).join(', ')}.`) : `${esc(cz.name)} caught you with ${fmtLeft(f)} left.`}</p>${sayHtml(['cwin', 'twin'])}</section>`;
       }
     }
     return '';
@@ -797,11 +955,11 @@
         else if (i === HOME) { cls += ' home'; txt = 'HOME'; }
         rows.push(`<div class="${cls}">${txt}</div>`);
       }
-      return `<section class="h2h"><div class="board">${rows.join('')}</div><div class="h2h-main"><div class="kicker">${esc(who)}, pick your offer</div><h1>${esc(cz.name)} makes an offer</h1><p>Choose on your phone. Higher money means starting closer to the Chaser.</p></div></section>`;
+      return `<section class="h2h"><div class="board">${rows.join('')}</div><div class="h2h-main"><div class="kicker">${esc(who)}, pick your offer</div><h1>${esc(cz.name)} makes an offer</h1><p>Choose on your phone. Higher money means starting closer to the Chaser.</p>${sayHtml(['offer'])}</div></section>`;
     }
     let showAns = false, showChaser = false;
     if (c.phase === 'h2h' && h.stage === 'reveal') {
-      const d = now() - h.rev;
+      const d = viewNow() - h.rev;
       showAns = d >= D(1600); showChaser = d >= D(3200);
       if (showChaser) { pos = h.np; cpos = h.nc; }
     }
@@ -825,7 +983,7 @@
         + `<div class="status">${h.stage === 'ask' ? `${esc(who)} is answering on their phone${now() >= h.cAt ? ` · ${esc(cz.name)} has locked in` : ''}${armN ? ` · ${armN} playing along` : ''}` : h.pick == null ? 'Time’s up! No answer.' : ''}</div>`;
     } else {
       const r = c.res[cur()];
-      q = `<div class="h2h-main"><div class="kicker">${r.home ? 'Home and dry' : 'Caught by ' + esc(cz.name)}</div><h1 class="${r.home ? 'gold' : 'red'}">${money(r.amount)}</h1><p>${r.home ? `goes into the team pot. Pot so far: <b>${money(c.pot)}</b>` : 'is lost.'}</p></div>`;
+      q = `<div class="h2h-main"><div class="kicker">${r.home ? 'Home and dry' : 'Caught by ' + esc(cz.name)}</div><h1 class="${r.home ? 'gold' : 'red'}">${money(r.amount)}</h1><p>${r.home ? `goes into the team pot. Pot so far: <b>${money(c.pot)}</b>` : 'is lost.'}</p>${sayHtml(['home', 'caught'])}</div>`;
     }
     return `<section class="h2h"><div class="board">${rows.join('')}</div><div class="h2h-q">${q}</div></section>`;
   }
@@ -876,7 +1034,7 @@
     let status = '';
     if (m.phase === 'hs-q') status = `${esc(nm(h.pid))} is thinking… ${Object.keys(h.arm).length ? `· ${Object.keys(h.arm).length} playing along` : ''}`;
     if (m.phase === 'hs-lock') status = 'Final answer…';
-    if (m.phase === 'hs-reveal') status = h.walked ? `${esc(nm(h.pid))} walks away with ${money(h.final)}` : h.ok ? (h.n === 15 ? 'A CHRISTMAS MILLIONAIRE!' : `Correct! ${esc(nm(h.pid))} has ${val}`) : `Wrong! ${esc(nm(h.pid))} leaves with ${money(h.final)}`;
+    if (m.phase === 'hs-reveal') status = h.walked ? `${esc(nm(h.pid))} walks away with ${money(h.final)}` : h.ok ? (h.n === 15 ? 'A CHRISTMAS MILLIONAIRE!' : h.n === 5 ? `Correct! ${val} is safe, whatever happens` : h.n === 10 ? `Correct! ${val} is guaranteed` : `Correct! ${esc(nm(h.pid))} has ${val}`) : `Wrong! ${esc(nm(h.pid))} leaves with ${money(h.final)}`;
     return `<section class="hs mill-b"><div class="hs-main"><div class="hs-top"><div class="kicker">${esc(nm(h.pid))} · banked ${money(h.banked)}</div>${lifelines(h)}</div>
       ${qCard(h.q, o)}<div class="status ${m.phase === 'hs-reveal' ? (h.ok ? 'good' : 'bad') : ''}">${status}</div>${side ? `<div class="aids">${side}</div>` : ''}${overlay}</div>${ladder(h.n, h.banked)}</section>`;
   }
@@ -888,9 +1046,9 @@
     document.querySelectorAll('[data-ends]').forEach((el) => {
       const left = Math.max(0, +el.dataset.ends - t);
       if (el.dataset.total) { el.style.width = (100 * left) / +el.dataset.total + '%'; el.parentElement.classList.toggle('low', left < 10000); }
-      else { const s = Math.ceil(left / 1000); el.textContent = s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s; tickSec = s; }
+      else { const s = Math.ceil(left / 1000); el.textContent = fmtSecs(s); tickSec = s; }
     });
-    if (tickSec != null && tickSec <= 5 && tickSec > 0 && tickSec !== lastTickSec) sfx('tick');
+    if (tickSec != null && tickSec <= 10 && tickSec > 0 && tickSec !== lastTickSec && !S.paused) sfx(tickSec % 2 ? 'tick' : 'tock');
     lastTickSec = tickSec;
   }
 
@@ -910,10 +1068,12 @@
     if (b.dataset.cmd) press(b.dataset.cmd, b);
   }
   function onKey(e) {
-    if (e.target.closest('input,textarea')) return;
+    if (e.target.closest('input,textarea') || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (e.key === 'Enter') e.preventDefault(); // or the last button clicked would fire as well
     const ctl = controls();
     if (e.key === 'f' || e.key === 'F') { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); return; }
     if (e.key === 'm' || e.key === 'M') return press('sound');
+    if ((e.key === 'p' || e.key === 'P') && (S.paused || inGame())) return press(S.paused ? 'resume' : 'pause');
     let i = -1;
     if (/^[1-9]$/.test(e.key)) i = +e.key - 1;
     else if (e.key === 'Enter') i = ctl.findIndex((c) => !c.quiet);

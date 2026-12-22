@@ -179,6 +179,22 @@ section.lobby{display:grid;grid-template-columns:1.15fr 1fr;gap:3rem;align-items
 .times li.win{background:var(--gold);color:#1d1400}
 .times li.no{opacity:.55}
 .neterr{position:absolute;top:0;left:2.4rem;right:2.4rem;z-index:5;background:var(--red);color:#fff;font-weight:800;border-radius:.8rem;padding:.6rem 1rem;text-align:center}
+.paused-ov{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#050814;text-align:center}
+.paused-ov b{font-family:var(--disp);font-weight:900;font-stretch:112%;font-size:6rem;color:var(--gold);letter-spacing:.06em}
+.paused-ov p{font-size:1.4rem;color:var(--mute)}
+.say{display:inline-flex;align-items:center;gap:.9rem;margin-top:1.2rem;padding:.9rem 1.5rem;border-radius:1.4rem;background:rgba(255,255,255,.1);border:2px solid var(--line);font-size:1.5rem;font-style:italic;font-weight:600;text-align:left;max-width:52rem;animation:sayin .4s ease-out}
+@keyframes sayin{from{transform:scale(.88)}}
+.say .ico{width:2.6rem;height:2.6rem;flex:none}
+.say.krampus{border-color:var(--red)} .say.krampus .ico{color:var(--red)}
+.say.frost .ico{color:var(--ice)} .say.queen .ico{color:#cdb8ff}
+.fc-score .say{font-size:1.1rem;margin-top:1rem}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+#fx .conf{position:absolute;top:-3vh;width:.7rem;height:1.1rem;border-radius:.15rem;animation-name:fall;animation-timing-function:linear;animation-fill-mode:forwards}
+@keyframes fall{from{transform:translateY(0) rotate(0)}to{transform:translateY(110vh) rotate(800deg)}}
+#fx .flash{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(232,65,79,.15),rgba(232,65,79,.6));animation:flashout 1s ease-out forwards}
+@keyframes flashout{from{opacity:1}to{opacity:0}}
+body.tense header,body.tense footer{opacity:.25;transition:opacity .5s}
+body.tense main{background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.55));transition:background .5s}
 .scores{text-align:center}
 .scores table{margin:1rem auto;border-collapse:collapse;font-size:1.45rem;min-width:50rem}
 .scores th{font-size:.85rem;text-transform:uppercase;letter-spacing:.1em;color:var(--mute);padding:.4rem 1rem}
@@ -193,6 +209,7 @@ section.lobby{display:grid;grid-template-columns:1.15fr 1fr;gap:3rem;align-items
 </head>
 <body class="lobby">
 <div id="app"><main><section class="banner"><h1>Christmas Quiz Night</h1><p>Loading…</p></section></main></div>
+<div id="fx" aria-hidden="true"></div>
 <script src="config.js"></script>
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-database-compat.js"></script>

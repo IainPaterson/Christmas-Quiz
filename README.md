@@ -54,20 +54,28 @@ The database is how the phones and the TV talk to each other live. The free "Spa
 
 ## 4. On the night
 
+*If you've rehearsed for real (not in demo mode), click **Start a brand-new room** in the lobby first. That clears the test players and scores.*
+
 1. Connect the laptop to the TV with an HDMI cable, then open the site in Chrome, Edge or Safari.
 2. Press **F** for full screen, and **click once anywhere** on the TV page. Browsers only allow sound after a click.
 3. Everyone joins your Wi-Fi and scans the QR code. Mobile data works too.
 4. **The first person to join becomes the quizmaster.** That should be you. Your phone gets the buttons that run the show, so you can sit on the sofa and play too. You can hand the job to someone else from the lobby (**Make quizmaster**).
 5. Pick a game. It's best to keep phone screens on between turns. If a phone locks, just unlock it: the page picks up where it was.
 
-**Laptop shortcuts:** Enter = the main button, 1–9 = the buttons along the bottom, F = full screen, M = sound on or off.
+**Laptop shortcuts:** Enter = the main button, 1–9 = the buttons along the bottom, P = pause or resume, F = full screen, M = sound on or off.
+
+**Quizmaster tools** (on your phone during a game):
+- **Pause:** freezes the clock and puts "Paused" on every screen, for the doorbell or a top-up. **Resume** carries on with the time that was left.
+- **Answer for [name]:** if someone's phone dies or they're struggling with it, tap this and your phone answers for them. A gold banner shows who you're answering for. Tap **Stop answering for [name]** to switch back, or it switches back by itself when their turn ends. During Ask the Audience you still vote as yourself.
+- **Change quizmaster:** the "change" link at the bottom of the TV passes the job to the next person, in case your phone is the one that dies.
+- **Tension music:** a low pulse plays under the head-to-heads and the hot seat. Turn it off with the link at the bottom of the TV if it gets too much.
 
 ## How the games work
 
 **The Christmas Chase**
 - **Cash Builder:** 60 seconds of quick-fire questions with three options each, worth £1,000 per right answer. The questions appear on the TV and on the player's phone.
 - **Head-to-head:** the Chaser offers a higher and a lower amount. Take the higher offer and you start a step closer to the Chaser; take the lower one and you start a step further away. You and the Chaser both answer each question. A right answer moves you a step towards home; a right answer from the Chaser moves it a step towards you. If you get home, your money goes into the team pot; if the Chaser catches you, the money's gone. Everyone else can play along on their phones for **armchair points**.
-- **Final Chase:** everyone who got home plays as a team for two minutes, with a one-step head start per player. The first right tap on any phone wins each step. Then the Chaser gets two minutes to catch the team's total. Every time the Chaser gets one wrong, the team can **push it back** with the first right tap. Beat the Chaser and the pot is shared. If nobody made it home, everyone plays the Final Chase for bragging rights.
+- **Final Chase:** everyone who got home plays as a team for two minutes, with a one-step head start per player. The team's first tap on each question counts: right moves you up a step, wrong just moves on to the next question. Then the Chaser gets two minutes to catch the team's total. Every time the Chaser gets one wrong, the team can **push it back** by getting that question right, but again only the first tap counts. Beat the Chaser and the pot is shared. If nobody made it home, everyone plays the Final Chase for bragging rights.
 - Chasers: **Jack Frost** (gentle, about 60% right), **The Snow Queen** (about 72%) and **Krampus** (ruthless, about 82%).
 
 **Christmas Millionaire**
@@ -80,17 +88,18 @@ The **Scoreboard** adds up everyone's winnings from both games, plus their armch
 
 ## The questions
 
-- 503 multiple-choice questions plus 15 Fastest Finger First questions. They cover history, geography, science, space, books and art, music, TV and film, sport, food and drink, Christmas, words and pot luck, with some Irish questions too. They're written to work for everyone from their 30s to their 70s.
+- 1,142 multiple-choice questions plus 30 Fastest Finger First questions. They cover history, geography, science, space, books and art, music, TV and film, sport, food and drink, Christmas, words and pot luck, with some Irish questions too. They're written to work for everyone from their 30s to their 70s.
 - Each question has a source. The TV shows "Source: Wikipedia, '…'" when the answer is revealed, and each phone gets a **Check it** link that opens the right Wikipedia page, so any arguments can be settled on the spot.
 - The questions are **scrambled** inside `questions.js`, so you can upload them without seeing the answers.
-- The same laptop won't repeat a question until it has used the whole bank. A Chase game uses about 150 questions and a Millionaire game about 30 to 75, so there's enough for several games.
+- The same laptop won't repeat a question until it has used the whole bank. A five-player Chase game uses about 150 questions, and a Millionaire game uses about 30 to 75. That's enough for plenty of games, even with a bigger crowd.
 
 ## If something goes wrong
 
-- **The TV page crashed or got refreshed:** open the same address on the same laptop. The game carries on from where it was, and the phones reconnect by themselves.
+- **The TV page crashed or got refreshed:** open the same address on the same laptop. The game comes back paused with the clock as it was, and the phones reconnect by themselves. Press **Resume** when you're ready.
 - **A phone shows "Looking for the game…":** check that the room code on the phone matches the TV, then rescan the small QR code at the top right of the TV.
 - **Someone switched phones:** they join as a new player. You can remove the old one in the lobby between games.
 - **To start completely fresh:** use **Start a brand-new room** in the lobby. Questions already asked won't come back.
+- **Someone's phone died mid-turn:** pause, tap **Answer for [name]**, then resume and let them tell you their answers.
 - **Someone joined during a game:** they can watch and vote, and they'll play properly in the next game.
 
 ## After Christmas

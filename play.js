@@ -21,11 +21,18 @@
     if (!code) return show(codeView());
     try { net = XQ.connect(); } catch (e) { return show(card('watch', 'Not set up yet', 'The quiz’s Firebase settings haven’t been added to config.js yet. Ask whoever set it up!')); }
     room = net.room(code);
-    room.onState((s) => { P = s; render(); });
+    room.onState((s) => { P = s; stayOnline(); render(); });
     net.onConnection((ok) => { if (ok && sget('xq-name') && P && P.prompts && P.prompts[pid]) room.markOnline(pid); });
     setTimeout(() => { if (!P) render(); }, 4000);
     setInterval(clocks, 200);
     render();
+  }
+
+  // If the TV has us down as offline but we can hear it, say we're here
+  let lastOn = 0;
+  function stayOnline() {
+    const me = P && (P.players || []).find((x) => x.pid === pid);
+    if (me && me.off && Date.now() - lastOn > 3000) { lastOn = Date.now(); room.markOnline(pid); }
   }
 
   /* ---------------- rendering ---------------- */
@@ -44,13 +51,27 @@
     if (!P) return show(top() + card('watch', 'Looking for the game…', `Room ${esc(code)}. Make sure the TV is showing the quiz. If this doesn’t change, check the room code on the TV.`));
     const pr = P.prompts && P.prompts[pid];
     if (!pr || renaming) return show(joinView(!!pr));
-    const key = pr.k ? pr.kind + ':' + pr.k : pr.kind + ':' + (pr.title || '') + (pr.msg || '');
+    // Whose prompt it is matters too: the quizmaster can take over a question they've already answered as themselves
+    const key = (pr.proxyFor || '') + '|' + (pr.k ? pr.kind + ':' + pr.k : pr.kind + ':' + (pr.title || '') + (pr.msg || ''));
     if (key !== L.key) {
       const actionable = ['mc', 'order', 'choice'].includes(pr.kind) && pr.picked == null && !pr.done;
-      L = { key, sel: null, sent: false, order: [], t0: performance.now(), armed: null, lifeSent: {} };
+      L = { key, sel: null, sent: false, order: [], armed: null, lifeSent: {} };
       if (actionable && navigator.vibrate) navigator.vibrate(35);
     }
-    show(top() + (netErr ? `<p class="err">${esc(netErr)}</p>` : '') + timerBar() + promptView(pr) + controlsView());
+    if (pr.kind === 'mc' && L.sel != null && (pr.removed || []).includes(L.sel)) { L.sel = null; L.sent = false; } // 50:50 just took it away
+    fffClock(pr);
+    const proxy = pr.proxyFor ? `<p class="proxy">You’re answering for <b>${esc(pr.proxyFor)}</b></p>` : '';
+    show(top() + (netErr ? `<p class="err">${esc(netErr)}</p>` : '') + timerBar() + proxy + promptView(pr) + controlsView());
+  }
+
+  // Fastest Finger stopwatch: stops while the game is paused instead of starting again
+  let F = null;
+  function fffClock(pr) {
+    const t = performance.now();
+    if (pr.kind === 'order') {
+      if (!F || F.k !== pr.k) F = { k: pr.k, t0: t, off: null };
+      else if (F.off != null) { F.t0 += t - F.off; F.off = null; }
+    } else if (F && F.off == null) F.off = t;
   }
 
   function top() {
@@ -62,6 +83,7 @@
   function timerBar() {
     const t = P && P.timer;
     if (!t) return '';
+    if (t.paused != null) return `<div class="timer"><span class="bar"><i style="width:${((100 * t.paused) / t.total).toFixed(1)}%"></i></span><b>${Math.ceil(t.paused / 1000)}</b></div>`;
     const ends = t.ends - net.now() + Date.now(); // convert to this phone's clock
     return `<div class="timer"><span class="bar"><i data-ends="${Math.round(ends)}" data-total="${t.total}"></i></span><b data-ends="${Math.round(ends)}"></b></div>`;
   }
@@ -203,7 +225,7 @@
       case 'ord': if (L.order.length < 4 && !L.order.includes(+v)) L.order.push(+v); break;
       case 'ord-undo': L.order.pop(); break;
       case 'ord-send':
-        if (pr && L.order.length === 4 && !L.sent) { L.sent = true; send({ type: 'in', k: pr.k, v: L.order, ms: Math.round(performance.now() - L.t0) }); }
+        if (pr && L.order.length === 4 && !L.sent) { L.sent = true; send({ type: 'in', k: pr.k, v: L.order, ms: Math.round(performance.now() - F.t0) }); }
         break;
       case 'cmd': {
         const c = (P.controls || []).find((x) => x.id === v);
