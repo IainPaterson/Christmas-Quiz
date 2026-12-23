@@ -3,10 +3,12 @@
   const { esc, money, shuffle, rand, LETTERS } = XQ;
   const $ = (s) => document.querySelector(s);
 
+  // acc = chance of a right answer in the head-to-heads. fc = the Final Chase, where they are sharper and quicker
+  // (think = seconds per question). Tuned so the family has an even chance with about 19, 27 and 33 steps on the board.
   const CHASERS = {
-    frost: { id: 'frost', name: 'Jack Frost', blurb: 'Gentle. A good warm-up.', acc: 0.6, think: [3.5, 6] },
-    queen: { id: 'queen', name: 'The Snow Queen', blurb: 'Cold and clever. A fair fight.', acc: 0.72, think: [3, 5] },
-    krampus: { id: 'krampus', name: 'Krampus', blurb: 'Ruthless. Bring your A-game.', acc: 0.82, think: [2.5, 4.5] },
+    frost: { id: 'frost', name: 'Jack Frost', blurb: 'Gentle. A good warm-up.', acc: 0.6, fc: { acc: 0.66, think: [2.8, 4.4] } },
+    queen: { id: 'queen', name: 'The Snow Queen', blurb: 'Cold and clever. A fair fight.', acc: 0.72, fc: { acc: 0.75, think: [2.4, 3.8] } },
+    krampus: { id: 'krampus', name: 'Krampus', blurb: 'Ruthless. Bring your A-game.', acc: 0.82, fc: { acc: 0.83, think: [2.2, 3.6] } },
   };
   // Original lines for each Chaser, picked at random at key moments
   const LINES = {
@@ -172,8 +174,8 @@
     used.add(f.id); saveUsed();
     return f;
   }
-  function chaserPick(q) {
-    const acc = CHASERS[S.chase.chaser].acc + ({ 1: 0.08, 2: 0, 3: -0.1 }[q.d] || 0);
+  function chaserPick(q, base) {
+    const acc = base + ({ 1: 0.08, 2: 0, 3: -0.1 }[q.d] || 0);
     if (Math.random() < acc) return q.ans;
     const wrong = q.opts.map((_, i) => i).filter((i) => i !== q.ans);
     return wrong[Math.floor(Math.random() * wrong.length)];
@@ -346,7 +348,7 @@
   function h2hNext() {
     const h = ch().h2h;
     h.q = makeQ(pickQ(Math.random() < 0.6 ? [2, 3] : [3, 2]), 3);
-    h.k = nk(); h.pick = null; h.arm = {}; h.cpick = chaserPick(h.q);
+    h.k = nk(); h.pick = null; h.arm = {}; h.cpick = chaserPick(h.q, chaser().acc);
     h.stage = 'ask'; h.ends = now() + T.h2h * 1000; h.cAt = now() + D(rand(1.5, 5) * 1000);
     h.rev = null; h.rv = null; h.cv = null;
   }
@@ -405,7 +407,7 @@
   function fcCNext() {
     const f = ch().fc;
     f.q = makeQ(pickQ(Math.random() < 0.75 ? [1, 2] : [2, 1]), 3);
-    f.k = nk(); f.cpick = chaserPick(f.q); f.due = now() + D(rand(...chaser().think) * 1000); f.stage = 'think';
+    f.k = nk(); f.cpick = chaserPick(f.q, chaser().fc.acc); f.due = now() + D(rand(...chaser().fc.think) * 1000); f.stage = 'think';
   }
   function fcResume() { const f = ch().fc; f.ends = now() + f.left; f.stage = 'think'; fcCNext(); }
   function fcEnd(won) {
@@ -888,7 +890,7 @@
 
   function chaserPickView() {
     return `<section class="chaser-pick"><h1>Who will you face?</h1><div class="cards">${Object.values(CHASERS).map((c, i) => `
-      <button class="card ${c.id}" data-cmd="chaser:${c.id}">${ICON[c.id]}<b>${esc(c.name)}</b><span>${esc(c.blurb)}</span><small>Gets about ${Math.round(c.acc * 100)}% right</small></button>`).join('')}</div>
+      <button class="card ${c.id}" data-cmd="chaser:${c.id}">${ICON[c.id]}<b>${esc(c.name)}</b><span>${esc(c.blurb)}</span><small>Gets about ${Math.round(c.acc * 100)}% right, and quicker in the Final Chase</small></button>`).join('')}</div>
       <p class="hint">Everyone plays: each of you builds cash, faces the Chaser alone, then whoever gets home plays the Final Chase together.</p></section>`;
   }
 
