@@ -53,6 +53,7 @@
 
   let BANK, net, room, now, S;
   let used = new Set(XQ.ls.get(USED, []));
+  let previewTill = 0; // a few seconds of the tension music when it's switched on from the lobby
   const seenEvts = new Set();
   let dead = false; // set while the page is reloading into a new room
   let lastPub = '', lastSave = '', lastHtml = '', armed = null, lastTickSec = null, netErr = '', wakeLock = null;
@@ -89,6 +90,7 @@
   const tot = (p) => (S.totals[p] = S.totals[p] || { chase: 0, mill: 0, arm: 0 });
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const sfx = (n) => S.sound && XQ.sfx(n);
+  const unseen = () => BANK.mc.filter((q) => !used.has(q.id)).length.toLocaleString('en-GB');
   const saveUsed = () => XQ.ls.set(USED, [...used]);
   const inGame = () => (S.screen === 'chase' && S.chase && S.chase.phase !== 'fc-done') || (S.screen === 'mill' && S.mill && S.mill.phase !== 'over');
 
@@ -109,7 +111,7 @@
   /* ---------------- quizmaster answering for someone else ---------------- */
   function activeFor() {
     const c = S.chase, m = S.mill;
-    if (S.screen === 'chase' && c && ['cb-ready', 'cb', 'offer', 'h2h'].includes(c.phase)) return c.order[c.idx];
+    if (S.screen === 'chase' && c && (['cb-ready', 'cb', 'offer'].includes(c.phase) || (c.phase === 'h2h' && c.h2h.stage === 'ask'))) return c.order[c.idx];
     if (S.screen === 'mill' && m && m.hs) {
       if (['hs-intro', 'hs-q', 'hs-paf-pick', 'hs-reveal'].includes(m.phase)) return m.hs.pid;
       if (m.phase === 'hs-paf' && m.hs.paf) return m.hs.paf.friend;
@@ -183,7 +185,7 @@
       if (!v || !v.name) continue;
       const known = S.players[pid];
       S.players[pid] = { name: String(v.name).slice(0, 18), online: v.online !== false, out: known ? !!known.out : false };
-      if (!S.joinOrder.includes(pid)) S.joinOrder.push(pid);
+      if (!S.joinOrder.includes(pid)) { S.joinOrder.push(pid); sfx('step'); }
       tot(pid);
     }
     if (!S.controller || !S.players[S.controller] || S.players[S.controller].out) S.controller = activePids()[0] || null;
@@ -196,7 +198,7 @@
     if (S.recent.length > 200) { S.recent.sort(); S.evFrom = S.recent.shift(); }
     let pid = ev.pid;
     if (!pid || !S.players[pid]) return;
-    if (ev.type === 'cmd') { if (pid === S.controller && !/^(ctl|out|newroom|sound|music|nextctl)\b/.test(ev.id)) command(ev.id); return; }
+    if (ev.type === 'cmd') { if (pid === S.controller && !/^(ctl|out|newroom|resetq|sound|music|nextctl)\b/.test(ev.id)) command(ev.id); return; }
     if (ev.type !== 'in' || S.paused) return;
     if (pid === S.controller) pid = proxyNow() || pid;
     if (S.screen === 'chase') chaseIn(pid, ev);
@@ -233,14 +235,19 @@
       case 'hs-go': if (S.screen === 'mill' && m.phase === 'hs-intro') hsNext(); break;
       case 'ata-end': if (S.screen === 'mill' && m.phase === 'hs-ata') ataClose(); break;
       case 'paf-end': if (S.screen === 'mill' && m.phase === 'hs-paf') { m.hs.paf.done = true; m.phase = 'hs-q'; } break;
-      case 'hs-next': if (S.screen === 'mill' && m.phase === 'hs-reveal') hsAfterReveal(); break;
+      case 'h2h-reveal': if (S.screen === 'chase' && c.phase === 'h2h') h2hReveal(); break;
+      case 'h2h-chaser': if (S.screen === 'chase' && c.phase === 'h2h') h2hChaser(); break;
+      case 'h2h-next': if (S.screen === 'chase' && c.phase === 'h2h' && c.h2h.cv && !tooSoon(c.h2h.cv)) h2hAdvance(); break;
+      case 'hs-reveal': if (S.screen === 'mill' && m.phase === 'hs-lock') hsReveal(); break;
+      case 'hs-next': if (S.screen === 'mill' && m.phase === 'hs-reveal' && !tooSoon(m.hs.rev)) hsAfterReveal(); break;
       case 'mill-over': if (S.screen === 'mill' && m.phase === 'hs-end') m.phase = 'over'; break;
       // TV-only lobby actions
       case 'ctl': if (S.players[b]) S.controller = b; break;
       case 'out': if (S.players[b] && S.screen === 'lobby') { S.players[b].out = !S.players[b].out; if (S.controller === b) S.controller = activePids()[0] || null; } break;
       case 'newroom': dead = true; XQ.ls.set(STORE, fresh(XQ.roomCode())); location.reload(); break;
-      case 'sound': S.sound = !S.sound; break;
-      case 'music': S.music = S.music === false; break;
+      case 'resetq': if (S.screen === 'lobby') { used = new Set(); saveUsed(); } break;
+      case 'sound': S.sound = !S.sound; sfx('sting'); break; // so you can hear it's working
+      case 'music': S.music = S.music === false; previewTill = S.music && !inGame() ? Date.now() + 5000 : 0; break;
       case 'nextctl': { const a2 = activePids(); if (a2.length) { S.controller = a2[(a2.indexOf(S.controller) + 1) % a2.length]; S.proxy = null; } break; }
     }
   }
@@ -263,6 +270,12 @@
       if (p === 'cb-ready') { add('cb-go', 'Start the Cash Builder'); add('skip', `Skip ${nm(cur())}`, { quiet: true }); }
       if (p === 'cb') add('cb-stop', 'Stop the clock', { quiet: true, danger: true });
       if (p === 'cb-done') add('offer', 'On to the head-to-head');
+      if (p === 'h2h' && c.h2h.stage === 'reveal') {
+        const h = c.h2h;
+        if (!h.rv) add('h2h-reveal', 'Reveal the answer');
+        else if (!h.cv) add('h2h-chaser', `Reveal ${chaser().name}’s answer`);
+        else add('h2h-next', h.nc >= h.np || h.np >= HOME ? 'Continue' : 'Next question');
+      }
       if (p === 'h2h-done') add('next', c.idx + 1 < c.order.length ? `Next up: ${nm(c.order[c.idx + 1])}` : 'On to the Final Chase');
       if (p === 'fc-intro') add('fc-go', 'Start the team’s two minutes');
       if (p === 'fc-team-done') add('fc-chase', `Start ${chaser().name}’s two minutes`);
@@ -276,6 +289,7 @@
       if (p === 'hs-intro') add('hs-go', 'Let’s play');
       if (p === 'hs-ata') add('ata-end', 'Close the vote', { quiet: true });
       if (p === 'hs-paf') add('paf-end', 'Hang up', { quiet: true });
+      if (p === 'hs-lock') add('hs-reveal', 'Reveal the answer');
       if (p === 'hs-reveal') add('hs-next', m.hs.ok && m.hs.n < 15 ? `Next question for ${money(LADDER[m.hs.n])}` : 'Continue');
       if (p === 'hs-end') m.remaining.length ? add('fff', m.remaining.length === 1 ? `Next: ${nm(m.remaining[0])} to the hot seat` : 'Next: Fastest Finger First') : add('mill-over', 'Final results');
       if (p === 'over') { add('scores', 'Scoreboard'); add('menu', 'Back to the menu'); }
@@ -334,7 +348,7 @@
     h.q = makeQ(pickQ(Math.random() < 0.6 ? [2, 3] : [3, 2]), 3);
     h.k = nk(); h.pick = null; h.arm = {}; h.cpick = chaserPick(h.q);
     h.stage = 'ask'; h.ends = now() + T.h2h * 1000; h.cAt = now() + D(rand(1.5, 5) * 1000);
-    h.rev = null; h.s1 = 0; h.s2 = 0;
+    h.rev = null; h.rv = null; h.cv = null;
   }
   function h2hLock() {
     const h = ch().h2h;
@@ -342,6 +356,20 @@
     h.np = h.pos + (h.pick === h.q.ans ? 1 : 0);
     h.nc = h.cpos + (h.cpick === h.q.ans ? 1 : 0);
     sfx('lock');
+  }
+  // The quizmaster paces the reveal: the right answer, then the Chaser's answer, then the next question.
+  // A second tap straight after the first is ignored, so a double tap can't spoil the suspense.
+  const tooSoon = (at) => now() - at < D(700);
+  function h2hReveal() {
+    const h = ch().h2h;
+    if (h.stage !== 'reveal' || h.rv) return;
+    h.rv = now(); sfx(h.pick === h.q.ans ? 'good' : 'bad');
+  }
+  function h2hChaser() {
+    const h = ch().h2h;
+    if (h.stage !== 'reveal' || !h.rv || h.cv || tooSoon(h.rv)) return;
+    h.cv = now();
+    if (h.nc > h.cpos) sfx('cstep'); else if (h.np > h.pos) sfx('step'); else sfx('tock');
   }
   function h2hAdvance() {
     const c = ch(), h = c.h2h;
@@ -427,12 +455,6 @@
     if (c.phase === 'h2h') {
       const h = c.h2h;
       if (h.stage === 'ask' && t >= h.ends) { h.pick = null; h2hLock(); }
-      if (h.stage === 'reveal') {
-        const d = t - h.rev;
-        if (d >= D(1600) && !h.s1) { h.s1 = 1; sfx(h.pick === h.q.ans ? 'good' : 'bad'); }
-        if (d >= D(3200) && !h.s2) { h.s2 = 1; if (h.nc > h.cpos) sfx('cstep'); else if (h.np > h.pos) sfx('step'); }
-        if (d >= D(5600)) h2hAdvance();
-      }
     }
     if (c.phase === 'fc-team' && t >= c.fc.ends) { c.phase = 'fc-team-done'; c.fc.q = null; say('fc'); sfx('sting'); }
     if (c.phase === 'fc-chaser') {
@@ -543,7 +565,7 @@
       if (ev.life === 'fifty' && h.life.fifty) { h.life.fifty = false; h.removed = shuffle([0, 1, 2, 3].filter((i) => i !== h.q.ans)).slice(0, 2); sfx('tick'); return; }
       if (ev.life === 'ata' && h.life.ata && audience().length) { h.life.ata = false; m.phase = 'hs-ata'; h.ataK = nk(); h.votes = {}; h.ataEnds = now() + T.ata * 1000; sfx('sting'); return; }
       if (ev.life === 'paf' && h.life.paf && audience().length) { h.life.paf = false; m.phase = 'hs-paf-pick'; h.pk = nk(); return; }
-      if (ev.walk) { h.walked = true; h.pick = null; return hsReveal(); }
+      if (ev.walk) { h.walked = true; h.pick = null; m.phase = 'hs-lock'; h.lockAt = now(); sfx('lock'); return; }
       if (typeof ev.v === 'number' && !h.removed.includes(ev.v)) { h.pick = ev.v; m.phase = 'hs-lock'; h.lockAt = now(); sfx('lock'); }
       return;
     }
@@ -569,7 +591,6 @@
     if (m.phase === 'fff' && t >= m.fff.ends) fffReveal();
     if (m.phase === 'hs-ata' && t >= h.ataEnds) ataClose();
     if (m.phase === 'hs-paf' && t >= h.paf.ends) { h.paf.done = true; m.phase = 'hs-q'; }
-    if (m.phase === 'hs-lock' && t - h.lockAt >= D(3000)) hsReveal();
   }
 
   /* ---------------- tick: deadlines, render, publish, save ---------------- */
@@ -583,8 +604,8 @@
       }
       if (S.proxy && (S.proxy === S.controller || (S.proxy !== activeFor() && S.proxy !== turnOwner()))) S.proxy = null;
       const c = S.chase, m = S.mill;
-      const tense = !S.paused && ((S.screen === 'chase' && c && c.phase === 'h2h' && c.h2h.stage === 'ask') || (S.screen === 'mill' && m && ['hs-q', 'hs-ata', 'hs-paf', 'hs-paf-pick', 'hs-lock'].includes(m.phase)));
-      XQ.tension(tense && S.sound && S.music !== false);
+      const tense = !S.paused && ((S.screen === 'chase' && c && c.phase === 'h2h' && !c.h2h.cv) || (S.screen === 'mill' && m && ['hs-q', 'hs-ata', 'hs-paf', 'hs-paf-pick', 'hs-lock'].includes(m.phase)));
+      XQ.tension((tense || Date.now() < previewTill) && S.sound && S.music !== false);
     } catch (e) { console.error(e); }
     renderTV();
     const pub = JSON.stringify(buildPublic());
@@ -621,7 +642,7 @@
     const P = {
       v: 1, code: S.code, screen: S.screen, controller: S.controller,
       players: activePids().map((p) => ({ pid: p, name: nm(p), off: !S.players[p].online })),
-      timer: timerInfo(), controls: controls().map(({ id, label, danger }) => ({ id, label, danger: !!danger })), prompts: {},
+      timer: timerInfo(), controls: controls().map(({ id, label, danger, quiet }) => ({ id, label, danger: !!danger, main: !danger && !quiet })), prompts: {},
     };
     for (const p of S.joinOrder) {
       if (S.players[p].out) P.prompts[p] = watch('Sitting out', 'The quizmaster has taken you out of the game.');
@@ -674,7 +695,7 @@
           if (me) return mcPrompt(h.q, h.k, { picked: h.pick, note: `Playing for ${money(h.amount)} · ${plural(HOME - h.pos, 'step')} from home` });
           return mcPrompt(h.q, h.k, { picked: h.arm[p] ?? null, note: 'Play along for armchair points' });
         }
-        if (now() - h.rev < D(1600)) return watch(me ? 'Locked in…' : `${who} has answered`, 'Eyes on the TV…');
+        if (!h.rv) return watch(h.pick == null ? 'Time’s up!' : me ? 'Locked in…' : `${who} has answered`, 'Eyes on the TV for the reveal…');
         return revealPrompt(h.q, me ? h.pick : h.arm[p] ?? null, !me);
       }
       case 'h2h-done': {
@@ -731,6 +752,7 @@
           if (m.phase === 'hs-paf-pick') return { kind: 'choice', k: h.pk, title: 'Phone a Friend', msg: 'Who do you want to call?', options: audience().map((a) => ({ id: a, label: nm(a) })) };
           if (m.phase === 'hs-paf') return watch(`Calling ${nm(h.paf.friend)}…`, 'They have 30 seconds to answer on their phone.');
           if (m.phase === 'hs-ata') return watch('Asking the audience…', 'Their votes will appear on the TV.');
+          if (m.phase === 'hs-lock' && h.walked) return watch('You’re walking away…', `${money(h.banked)} is yours. The quizmaster will show you what the answer was.`);
           if (m.phase === 'hs-lock') return watch('Final answer…', `${LETTERS[h.pick]}: ${h.q.opts[h.pick]}`);
           const info = [];
           if (h.ata) info.push('Audience: ' + h.ata.pct.map((x, i) => (h.removed.includes(i) ? null : `${LETTERS[i]} ${x}%`)).filter(Boolean).join(' · '));
@@ -743,6 +765,7 @@
         }
         if (m.phase === 'hs-ata') return mcPrompt(h.q, h.ataK, { title: 'Ask the Audience', note: `${nm(h.pid)} needs your vote!`, removed: h.removed, picked: h.votes[p] ?? null });
         if (m.phase === 'hs-paf' && p === h.paf.friend) return mcPrompt(h.q, h.paf.k, { title: `${nm(h.pid)} is calling you!`, note: 'Pick an answer, then say how sure you are.', removed: h.removed, conf: true });
+        if (m.phase === 'hs-lock' && h.walked) return watch(`${nm(h.pid)} is walking away`, `With ${money(h.banked)}. But what was the answer?`);
         if (m.phase === 'hs-lock') return watch(`${nm(h.pid)} says final answer…`, `${LETTERS[h.pick]}: ${h.q.opts[h.pick]}`);
         return mcPrompt(h.q, h.k, { title: `For ${val}`, note: 'Play along for armchair points', removed: h.removed, picked: h.arm[p] ?? null });
       }
@@ -766,7 +789,7 @@
     let html;
     try { html = view(); } catch (e) { console.error(e); html = `<main class="banner"><h1>Something went wrong</h1><p>${esc(e.message)}</p></main>`; }
     const c = S.chase, m = S.mill;
-    const tenseLook = !S.paused && ((S.screen === 'mill' && m && m.phase === 'hs-lock') || (S.screen === 'chase' && c && c.phase === 'h2h' && c.h2h.stage === 'reveal' && now() - c.h2h.rev < D(3200)));
+    const tenseLook = !S.paused && ((S.screen === 'mill' && m && m.phase === 'hs-lock') || (S.screen === 'chase' && c && c.phase === 'h2h' && c.h2h.stage === 'reveal' && !c.h2h.cv));
     const cls = ({ 'chase-setup': 'chase', chase: 'chase', mill: 'mill' }[S.screen] || 'lobby') + (tenseLook ? ' tense' : '');
     if (document.body.className !== cls) document.body.className = cls;
     if (html === lastHtml) return;
@@ -840,8 +863,9 @@
           <span class="nm">${esc(nm(p))}${S.controller === p ? ' <em class="crown">Quizmaster</em>' : ''}${S.players[p].online ? '' : ' <em class="off">offline</em>'}</span>
           <span class="acts">${S.controller !== p && !S.players[p].out ? `<button class="link" data-cmd="ctl:${p}">Make quizmaster</button>` : ''}<button class="link" data-cmd="out:${p}">${S.players[p].out ? 'Bring back' : 'Remove'}</button></span>
         </li>`).join('')}</ul>
-        <p class="hint">The first person to join becomes the quizmaster: their phone gets the buttons that run the show. Questions stay hidden until they appear on screen.</p>
-        <p class="hint"><button class="link danger" data-cmd="newroom">${armed === 'newroom' ? 'Click again to confirm' : 'Start a brand-new room'}</button> (players will need to scan again; questions already asked tonight won’t repeat).</p>
+        ${ps.length > 5 ? '' : `<p class="hint">The first person to join becomes the quizmaster: their phone gets the buttons that run the show. Questions stay hidden until they appear on screen.</p>`}
+        <p class="hint"><button class="link danger" data-cmd="newroom">${armed === 'newroom' ? 'Click again to confirm' : 'Start a brand-new room'}</button> (clears players and scores; everyone scans again).</p>
+        <p class="hint">${unseen()} of ${BANK.mc.length.toLocaleString('en-GB')} questions not used yet. <button class="link danger" data-cmd="resetq">${armed === 'resetq' ? 'Click again to confirm' : 'Reset the questions'}</button> (they can all come up again).</p>
       </div>
     </section>`;
   }
@@ -959,8 +983,7 @@
     }
     let showAns = false, showChaser = false;
     if (c.phase === 'h2h' && h.stage === 'reveal') {
-      const d = viewNow() - h.rev;
-      showAns = d >= D(1600); showChaser = d >= D(3200);
+      showAns = !!h.rv; showChaser = !!h.cv;
       if (showChaser) { pos = h.np; cpos = h.nc; }
     }
     const rows = [];
@@ -980,7 +1003,9 @@
       if (showChaser) addM(h.cpick, `<em class="tag c">${esc(cz.name)}</em>`);
       const armN = Object.keys(h.arm).length;
       q = qCard(h.q, { sel: h.stage === 'reveal' ? h.pick : null, right: showAns, marks, label: h.stage === 'ask' ? `${plural(HOME - h.pos, 'step')} from home` : '' })
-        + `<div class="status">${h.stage === 'ask' ? `${esc(who)} is answering on their phone${now() >= h.cAt ? ` · ${esc(cz.name)} has locked in` : ''}${armN ? ` · ${armN} playing along` : ''}` : h.pick == null ? 'Time’s up! No answer.' : ''}</div>`;
+        + `<div class="status">${h.stage === 'ask' ? `${esc(who)} is answering on their phone${now() >= h.cAt ? ` · ${esc(cz.name)} has locked in` : ''}${armN ? ` · ${armN} playing along` : ''}` : showChaser ? `${esc(cz.name)} got it ${h.nc > h.cpos ? 'right' : 'wrong!'}`
+          : showAns ? `${h.pick == null ? 'No answer in time.' : h.pick === h.q.ans ? 'Correct!' : 'Wrong!'} What did ${esc(cz.name)} say?`
+          : h.pick == null ? 'Time’s up! No answer.' : `${esc(who)} has locked in. Is it right?`}</div>`;
     } else {
       const r = c.res[cur()];
       q = `<div class="h2h-main"><div class="kicker">${r.home ? 'Home and dry' : 'Caught by ' + esc(cz.name)}</div><h1 class="${r.home ? 'gold' : 'red'}">${money(r.amount)}</h1><p>${r.home ? `goes into the team pot. Pot so far: <b>${money(c.pot)}</b>` : 'is lost.'}</p>${sayHtml(['home', 'caught'])}</div>`;
@@ -1001,7 +1026,7 @@
       case 'intro': return `<section class="banner mill-b"><div class="kicker">Christmas Millionaire</div><h1 class="gold">Fastest Finger First</h1><p>Put four answers in the right order on your phone. Fastest correct player takes the hot seat.<br>Everyone gets one turn in the hot seat.</p><div class="team">${playerChips(m.remaining)}</div></section>`;
       case 'fff': {
         const f = m.fff, done = f.elig.filter((p) => f.subs[p]);
-        return `<section class="banner mill-b"><div class="kicker">Fastest Finger First</div><h1>${esc(f.q)}</h1>
+        return `<section class="banner mill-b fffq"><div class="kicker">Fastest Finger First</div><h1>${esc(f.q)}</h1>
           <div class="fff-items">${f.disp.map((i, d) => `<div class="opt"><span class="l">${LETTERS[d]}</span><span class="t">${esc(f.items[i][0])}</span></div>`).join('')}</div>
           <p>${done.length} of ${f.elig.length} answered</p><div class="team">${playerChips(f.elig, (p) => (f.subs[p] ? ' ✓' : ''))}</div></section>`;
       }
@@ -1033,7 +1058,7 @@
     if (h.paf && h.paf.done) side += `<div class="paf">${h.paf.v == null ? `${esc(nm(h.paf.friend))} ran out of time` : `${esc(nm(h.paf.friend))} says <b>${LETTERS[h.paf.v]}</b> <em>${{ sure: '“I’m sure”', think: '“I think so”', guess: '“It’s a guess”' }[h.paf.conf] || ''}</em>`}</div>`;
     let status = '';
     if (m.phase === 'hs-q') status = `${esc(nm(h.pid))} is thinking… ${Object.keys(h.arm).length ? `· ${Object.keys(h.arm).length} playing along` : ''}`;
-    if (m.phase === 'hs-lock') status = 'Final answer…';
+    if (m.phase === 'hs-lock') status = h.walked ? `${esc(nm(h.pid))} is walking away with ${money(h.banked)}. But what was the answer?` : 'Final answer… is it right?';
     if (m.phase === 'hs-reveal') status = h.walked ? `${esc(nm(h.pid))} walks away with ${money(h.final)}` : h.ok ? (h.n === 15 ? 'A CHRISTMAS MILLIONAIRE!' : h.n === 5 ? `Correct! ${val} is safe, whatever happens` : h.n === 10 ? `Correct! ${val} is guaranteed` : `Correct! ${esc(nm(h.pid))} has ${val}`) : `Wrong! ${esc(nm(h.pid))} leaves with ${money(h.final)}`;
     return `<section class="hs mill-b"><div class="hs-main"><div class="hs-top"><div class="kicker">${esc(nm(h.pid))} · banked ${money(h.banked)}</div>${lifelines(h)}</div>
       ${qCard(h.q, o)}<div class="status ${m.phase === 'hs-reveal' ? (h.ok ? 'good' : 'bad') : ''}">${status}</div>${side ? `<div class="aids">${side}</div>` : ''}${overlay}</div>${ladder(h.n, h.banked)}</section>`;
@@ -1060,7 +1085,9 @@
     tick();
   }
   function onClick(e) {
+    const first = !XQ.audioReady;
     XQ.unlockAudio();
+    if (first && !inGame()) sfx('bells'); // proof that the sound is on
     try { if (navigator.wakeLock && !wakeLock) navigator.wakeLock.request('screen').then((w) => { wakeLock = w; w.addEventListener('release', () => (wakeLock = null)); }).catch(() => {}); } catch (err) {}
     const b = e.target.closest('[data-cmd],[data-act]');
     if (!b) return;

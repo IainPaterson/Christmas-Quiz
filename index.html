@@ -75,6 +75,7 @@ section.lobby{display:grid;grid-template-columns:1.15fr 1fr;gap:3rem;align-items
 .banner{text-align:center;max-width:62rem;margin:0 auto}
 .banner h1{font-size:5.2rem}
 .banner p{font-size:1.35rem;color:var(--mute)}
+.banner.fffq h1{font-size:3rem;max-width:52rem;margin-left:auto;margin-right:auto}
 .banner.lost h1{color:var(--red)}
 .cz-tag{display:inline-flex;align-items:center;gap:.4rem;font-weight:800;color:var(--ink)}
 .cz-tag .ico{width:1.6rem;height:1.6rem}
@@ -193,7 +194,7 @@ section.lobby{display:grid;grid-template-columns:1.15fr 1fr;gap:3rem;align-items
 @keyframes fall{from{transform:translateY(0) rotate(0)}to{transform:translateY(110vh) rotate(800deg)}}
 #fx .flash{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(232,65,79,.15),rgba(232,65,79,.6));animation:flashout 1s ease-out forwards}
 @keyframes flashout{from{opacity:1}to{opacity:0}}
-body.tense header,body.tense footer{opacity:.25;transition:opacity .5s}
+body.tense header,body.tense footer .meta{opacity:.25;transition:opacity .5s}
 body.tense main{background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.55));transition:background .5s}
 .scores{text-align:center}
 .scores table{margin:1rem auto;border-collapse:collapse;font-size:1.45rem;min-width:50rem}

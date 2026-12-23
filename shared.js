@@ -115,8 +115,11 @@
   let actx = null, master = null, noiseBuf = null, bed = null;
   XQ.unlockAudio = () => {
     try {
-      if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); master = actx.createGain(); master.gain.value = 0.9; master.connect(actx.destination); }
-      if (actx.state === 'suspended') actx.resume();
+      if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); master = actx.createGain(); master.gain.value = 2.6;
+        const lim = actx.createDynamicsCompressor(); // louder overall, with the peaks held back so nothing distorts
+        lim.threshold.value = -9; lim.knee.value = 6; lim.ratio.value = 14; lim.attack.value = 0.002; lim.release.value = 0.15;
+        master.connect(lim).connect(actx.destination); }
+      if (actx.state !== 'running') actx.resume(); // Safari also has 'interrupted'
       XQ.audioReady = true;
     } catch (e) {}
   };
@@ -140,17 +143,17 @@
   function bells(at) {
     for (let i = 0; i < 12; i++) {
       const t = at + i * 0.1 + (i % 2) * 0.03;
-      noise(t, 0.14, { freq: 6000 + (i % 3) * 1100, q: 14, vol: 0.1 });
-      tone(2637 + (i % 2) * 400, t, 0.09, { type: 'sine', vol: 0.025 });
+      noise(t, 0.14, { freq: 6000 + (i % 3) * 1100, q: 9, vol: 0.32 });
+      tone(2637 + (i % 2) * 400, t, 0.12, { type: 'sine', vol: 0.06 });
     }
   }
   const SFX = {
     good: () => { tone(784, 0, 0.12); tone(1047, 0.09, 0.28); },
     bad: () => tone(196, 0, 0.4, { type: 'sawtooth', vol: 0.09, to: 130 }),
-    tick: () => tone(1500, 0, 0.035, { type: 'square', vol: 0.04 }),
-    tock: () => tone(1050, 0, 0.035, { type: 'square', vol: 0.04 }),
+    tick: () => tone(1500, 0, 0.045, { type: 'square', vol: 0.07 }),
+    tock: () => tone(1050, 0, 0.045, { type: 'square', vol: 0.07 }),
     sting: () => { chord([392, 494, 587], 0, 0.5, { vol: 0.07 }); chord([523, 659, 784], 0.18, 0.8, { vol: 0.07 }); },
-    whoosh: () => noise(0, 0.45, { freq: 2500, q: 0.6, vol: 0.05 }),
+    whoosh: () => noise(0, 0.45, { freq: 2500, q: 0.6, vol: 0.12 }),
     lock: () => { chord([110, 164.8], 0, 1.3, { type: 'sawtooth', vol: 0.05 }); tone(55, 0, 1.6, { type: 'sine', vol: 0.22 }); },
     step: () => { tone(660, 0, 0.1, { vol: 0.1 }); tone(880, 0.07, 0.16, { vol: 0.1 }); },
     cstep: () => { tone(85, 0, 0.4, { type: 'sine', vol: 0.35, to: 48 }); noise(0, 0.16, { freq: 220, q: 1, vol: 0.14 }); },
@@ -169,12 +172,13 @@
     try {
       if (on && !bed) {
         const g = actx.createGain(); g.gain.value = 0.0001; g.connect(master);
-        const o1 = actx.createOscillator(), o2 = actx.createOscillator(), lfo = actx.createOscillator(), lg = actx.createGain();
+        const o1 = actx.createOscillator(), o2 = actx.createOscillator(), o3 = actx.createOscillator(), g3 = actx.createGain(), lfo = actx.createOscillator(), lg = actx.createGain();
         o1.type = 'sine'; o1.frequency.value = 55; o2.type = 'triangle'; o2.frequency.value = 82.4;
         lfo.frequency.value = 1.1; lg.gain.value = 0.028; lfo.connect(lg).connect(g.gain);
+        o3.type = 'triangle'; o3.frequency.value = 164.8; g3.gain.value = 0.6; o3.connect(g3).connect(g); o3.start(); // higher note, for speakers with no bass
         o1.connect(g); o2.connect(g); o1.start(); o2.start(); lfo.start();
         g.gain.setTargetAtTime(0.04, actx.currentTime, 1.2);
-        bed = { g, lg, nodes: [o1, o2, lfo] };
+        bed = { g, lg, nodes: [o1, o2, o3, lfo] };
       } else if (!on && bed) {
         const b = bed; bed = null;
         b.g.gain.cancelScheduledValues(actx.currentTime); b.g.gain.setTargetAtTime(0.0001, actx.currentTime, 0.3); b.lg.gain.setTargetAtTime(0, actx.currentTime, 0.3);

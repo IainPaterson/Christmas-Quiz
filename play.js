@@ -155,7 +155,7 @@
     if (!P || P.controller !== pid || !P.controls || !P.controls.length) return '';
     return `<section class="qm-panel"><div class="kicker">Quizmaster controls</div><div class="qm-btns">${P.controls.map((c) => {
       const armed = L.armed === 'cmd:' + c.id;
-      return `<button class="${c.danger ? 'danger' : ''} ${armed ? 'armed' : ''}" data-act="cmd" data-v="${esc(c.id)}">${armed ? 'Tap again to confirm' : esc(c.label)}</button>`;
+      return `<button class="${c.danger ? 'danger' : c.main ? 'main' : ''} ${armed ? 'armed' : ''}" data-act="cmd" data-v="${esc(c.id)}">${armed ? 'Tap again to confirm' : esc(c.label)}</button>`;
     }).join('')}</div></section>`;
   }
 
