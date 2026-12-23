@@ -69,7 +69,8 @@ The database is how the phones and the TV talk to each other live. The free "Spa
 - **Pause:** freezes the clock and puts "Paused" on every screen, for the doorbell or a top-up. **Resume** carries on with the time that was left.
 - **Answer for [name]:** if someone's phone dies or they're struggling with it, tap this and your phone answers for them. A gold banner shows who you're answering for. Tap **Stop answering for [name]** to switch back, or it switches back by itself when their turn ends. During Ask the Audience you still vote as yourself.
 - **Change quizmaster:** the "change" link at the bottom of the TV passes the job to the next person, in case your phone is the one that dies.
-- **Tension music:** a low pulse plays under the head-to-heads and the hot seat. Turn it off with the link at the bottom of the TV if it gets too much.
+- **Tension music:** each game has its own tune: quick strings for the head-to-heads, slow bells for the hot seat. The tune drops away to a held chord once an answer is locked in. Turn it off with **Tension music on** at the bottom of the TV if it gets too much. In the lobby, turning it off and on again plays about eight seconds of each tune.
+- **Right and wrong sounds:** each game has its own, so you can tell what happened without looking.
 
 ## How the games work
 

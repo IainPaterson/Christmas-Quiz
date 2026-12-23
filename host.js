@@ -102,7 +102,7 @@
   const nk = () => (++S.seq).toString(36);
   const tot = (p) => (S.totals[p] = S.totals[p] || { chase: 0, mill: 0, arm: 0 });
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  const sfx = (n) => S.sound && XQ.sfx(n);
+  const sfx = (n, arg) => S.sound && XQ.sfx(n, arg);
   const unseen = () => BANK.mc.filter((q) => !used.has(q.id)).length.toLocaleString('en-GB');
   const saveUsed = () => XQ.ls.set(USED, [...used]);
   const inGame = () => (S.screen === 'chase' && S.chase && S.chase.phase !== 'fc-done') || (S.screen === 'mill' && S.mill && S.mill.phase !== 'over');
@@ -260,7 +260,7 @@
       case 'newroom': dead = true; XQ.ls.set(STORE, fresh(XQ.roomCode())); location.reload(); break;
       case 'resetq': if (S.screen === 'lobby') { used = new Set(); saveUsed(); } break;
       case 'sound': S.sound = !S.sound; sfx('sting'); break; // so you can hear it's working
-      case 'music': S.music = S.music === false; previewTill = S.music && !inGame() ? Date.now() + 5000 : 0; break;
+      case 'music': S.music = S.music === false; previewTill = S.music && !inGame() ? Date.now() + 16000 : 0; break;
       case 'nextctl': { const a2 = activePids(); if (a2.length) { S.controller = a2[(a2.indexOf(S.controller) + 1) % a2.length]; S.proxy = null; } break; }
     }
   }
@@ -376,7 +376,7 @@
   function h2hReveal() {
     const h = ch().h2h;
     if (h.stage !== 'reveal' || h.rv) return;
-    h.rv = now(); sfx(h.pick === h.q.ans ? 'good' : 'bad');
+    h.rv = now(); sfx(h.pick === h.q.ans ? 'chaseRight' : 'chaseWrong');
   }
   function h2hChaser() {
     const h = ch().h2h;
@@ -511,7 +511,7 @@
     m.phase = 'fff-reveal'; f.rev = now();
     const right = f.elig.filter((p) => f.subs[p] && f.subs[p].ok).sort((a, b) => f.subs[a].ms - f.subs[b].ms);
     f.winner = right[0] || null;
-    sfx(f.winner ? 'win' : 'bad'); if (f.winner) fx('confetti');
+    sfx(f.winner ? 'win' : 'millWrong'); if (f.winner) fx('confetti');
   }
   function hsIntro(pid) {
     const m = mi();
@@ -543,10 +543,10 @@
     if (h.walked) { h.final = h.banked; sfx('sting'); }
     else if (h.ok) {
       h.banked = LADDER[h.n - 1]; if (h.n === 15) h.final = 1000000;
-      sfx(h.n === 15 ? 'fanfare' : h.n === 5 || h.n === 10 ? 'win' : 'good');
+      sfx(h.n === 15 ? 'fanfare' : h.n === 5 || h.n === 10 ? 'win' : 'millRight', h.n);
       if (h.n === 15) fx('big'); else if (h.n === 5 || h.n === 10) fx('confetti');
     }
-    else { h.final = h.n > 10 ? 32000 : h.n > 5 ? 1000 : 0; sfx('bad'); }
+    else { h.final = h.n > 10 ? 32000 : h.n > 5 ? 1000 : 0; sfx('millWrong'); }
   }
   function hsAfterReveal() { const h = mi().hs; if (h.ok && h.n < 15) hsNext(); else hsEnd(); }
   function hsEnd() {
@@ -618,7 +618,10 @@
       if (S.proxy && (S.proxy === S.controller || (S.proxy !== activeFor() && S.proxy !== turnOwner()))) S.proxy = null;
       const c = S.chase, m = S.mill;
       const tense = !S.paused && ((S.screen === 'chase' && c && c.phase === 'h2h' && !c.h2h.cv) || (S.screen === 'mill' && m && ['hs-q', 'hs-ata', 'hs-paf', 'hs-paf-pick', 'hs-lock'].includes(m.phase)));
-      XQ.tension((tense || Date.now() < previewTill) && S.sound && S.music !== false);
+      const left = previewTill - Date.now(); // in the lobby: eight seconds of each game's tune
+      const tune = tense ? S.screen : left > 8000 ? 'chase' : left > 0 && !inGame() ? 'mill' : false;
+      const locked = tense && (S.screen === 'chase' ? c.h2h.stage === 'reveal' : m.phase === 'hs-lock');
+      XQ.tension(S.sound && S.music !== false && tune, { level: locked ? 2 : 1, n: tense && S.screen === 'mill' ? m.hs.n : 1 });
     } catch (e) { console.error(e); }
     renderTV();
     const pub = JSON.stringify(buildPublic());

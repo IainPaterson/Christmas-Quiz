@@ -64,6 +64,12 @@ Up to 7 adults, from their 30s to early 70s, all in one house on the same Wi-Fi.
 - The lobby has "Start a brand-new room" (clears players and scores) and "Reset the questions" (lets used ones come up again).
 - Used questions are remembered by ID in the TV browser (`xq-used-v1`). Demo mode shares this list.
 
+## Sound
+
+- Everything is made in code in `shared.js`. Effects are in `SFX`: `good` and `bad` are the short ones for the quick Chase rounds, `chaseRight` and `chaseWrong` are for head-to-head reveals, `millRight` (rises with the question number) and `millWrong` are for Millionaire.
+- The tension music is two original tunes in `TUNES`, written as notes, one string per bar. `XQ.tension(mode, { level, n })` is called on every tick: `level` 2 means an answer is locked in, `n` is the Millionaire question number. Don't copy the real shows' music.
+- He found the first version (a steady pulse) hypnotic and "like a hospital machine", so avoid plain repeating beeps.
+
 ## Questions
 
 Unscrambled, `questions.js` is JSON with `mc` and `fff`:
