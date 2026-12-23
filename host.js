@@ -4,11 +4,12 @@
   const $ = (s) => document.querySelector(s);
 
   // acc = chance of a right answer in the head-to-heads. fc = the Final Chase, where they are sharper and quicker
-  // (think = seconds per question). Tuned so the family has an even chance with about 19, 27 and 33 steps on the board.
+  // (think = seconds per question). Tuned so the family has an even chance with about 19, 27, 33 and 40 steps on the board.
   const CHASERS = {
     frost: { id: 'frost', name: 'Jack Frost', blurb: 'Gentle. A good warm-up.', acc: 0.6, fc: { acc: 0.66, think: [2.8, 4.4] } },
     queen: { id: 'queen', name: 'The Snow Queen', blurb: 'Cold and clever. A fair fight.', acc: 0.72, fc: { acc: 0.75, think: [2.4, 3.8] } },
     krampus: { id: 'krampus', name: 'Krampus', blurb: 'Ruthless. Bring your A-game.', acc: 0.82, fc: { acc: 0.83, think: [2.2, 3.6] } },
+    yeti: { id: 'yeti', name: 'The Yeti', blurb: 'A mountain of knowledge. You’ve been warned.', acc: 0.93, fc: { acc: 0.9, think: [2.1, 3.4] } },
   };
   // Original lines for each Chaser, picked at random at key moments
   const LINES = {
@@ -41,6 +42,16 @@
       push: ['GRRR. Enjoy it while it lasts.', 'You’ll pay for that one.'],
       cwin: ['Back to the mountains with a full sack!', 'Naughty, every last one of you.'],
       twin: ['Fine. FINE. Same time next year.', 'This isn’t over. I’ll be back next Christmas.'],
+    },
+    yeti: {
+      intro: ['I read encyclopaedias. Then I eat them.', 'You climbed all this way just to lose?', 'I’ve had snacks that were tougher than you.', 'The mountain always wins. I am the mountain.', 'Is this everyone? I was promised a challenge.'],
+      offer: ['Aim high. It’s a longer way to fall.', 'Take the money. You’ll need it for the bus home.', 'Any offer you like. The ending’s the same.'],
+      caught: ['Avalanche!', 'Flattened. Who’s next?', 'I barely left a footprint.'],
+      home: ['Impressive. That almost never happens.', 'You reached the summit. I’ll remember your face.', 'Hmm. I must be getting slow in my old age.'],
+      fc: ['Two minutes? I’ll be done in one.', 'A lovely score. I’ll be standing on it shortly.'],
+      push: ['ROOOAR! Who told you that?', 'A snowball. How sweet.'],
+      cwin: ['Buried. See you at the spring thaw.', 'The summit is mine. It always was.'],
+      twin: ['Beaten? By you lot? Nobody will ever believe you.', 'The mountain has fallen. Take a photo.'],
     },
   };
   const LADDER = [100, 200, 300, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 125000, 250000, 500000, 1000000];
@@ -886,6 +897,7 @@
     frost: '<svg viewBox="0 0 64 64" class="ico"><g stroke="currentColor" stroke-width="4" stroke-linecap="round" fill="none"><path d="M32 6v52M9.5 19l45 26M9.5 45l45-26"/><path d="M24 10l8 8 8-8M24 54l8-8 8 8M8 30l11 2-4 10M56 30l-11 2 4 10M8 34l11-2-4-10M56 34l-11-2 4-10"/></g></svg>',
     queen: '<svg viewBox="0 0 64 64" class="ico"><path d="M8 48l4-30 12 14 8-20 8 20 12-14 4 30z" fill="currentColor"/><rect x="8" y="51" width="48" height="6" rx="2" fill="currentColor"/></svg>',
     krampus: '<svg viewBox="0 0 64 64" class="ico"><path d="M14 8c-6 14 0 26 10 28M50 8c6 14 0 26-10 28" stroke="currentColor" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="32" cy="40" rx="15" ry="16" fill="currentColor"/><circle cx="26" cy="37" r="3" fill="#0a1430"/><circle cx="38" cy="37" r="3" fill="#0a1430"/></svg>',
+    yeti: '<svg viewBox="0 0 64 64" class="ico"><g fill="currentColor"><circle cx="21" cy="13" r="4.500"/><circle cx="43" cy="13" r="4.500"/><path d="M13 36L5 24l-3-9 3 1 0-5 3 4 2-5 2 5 3-2-1 8 6 8zM51 36l8-12 3-9-3 1 0-5-3 4-2-5-2 5-3-2 1 8-6 8z"/><path d="M32 7l3 2 4-1 2 4 4 2 0 5 3 4-1 5 4 5 0 7 2 6-3 4 1 6-5 0-1 5H36l-1-5h-6l-1 5H19l-1-5-5 0 1-6-3-4 2-6 0-7 4-5-1-5 3-4 0-5 4-2 2-4 4 1z"/></g><path d="M22 20q10-7 20 0v8q0 11-10 11T22 28z" fill="#0a1430"/><path d="M24 20l6 3M40 20l-6 3" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/><circle cx="27.500" cy="26" r="2" fill="#fff"/><circle cx="36.500" cy="26" r="2" fill="#fff"/><path d="M26 35.500l2-5 2 5zM34 35.500l2-5 2 5z" fill="#fff"/></svg>',
   };
 
   function chaserPickView() {

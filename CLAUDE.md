@@ -59,7 +59,7 @@ Up to 7 adults, from their 30s to early 70s, all in one house on the same Wi-Fi.
 - In the head-to-heads and the hot seat, nothing is revealed until the quizmaster presses a button. Head-to-head: Reveal the answer, Reveal the Chaser's answer, Next question. Hot seat: Reveal the answer, then next.
 - The Cash Builder, Fastest Finger First and the Final Chase run on the clock by themselves.
 - In the Final Chase the team's first tap counts, right or wrong.
-- Each Chaser has separate Final Chase settings (`fc` in `CHASERS`), quicker and sharper than in the head-to-heads because he found it too easy. The family has an even chance with about 19 steps (Jack Frost), 27 (Snow Queen) or 33 (Krampus).
+- Each Chaser has separate Final Chase settings (`fc` in `CHASERS`), quicker and sharper than in the head-to-heads because he found it too easy. The family has an even chance with about 19 steps (Jack Frost), 27 (Snow Queen), 33 (Krampus) or 40 (The Yeti, a deliberately brutal reserve).
 - The quizmaster can pause, answer for someone whose phone has died, and pass the job on. Phones can't use TV-only commands (changing quizmaster, removing players, new room, resetting questions, sound).
 - The lobby has "Start a brand-new room" (clears players and scores) and "Reset the questions" (lets used ones come up again).
 - Used questions are remembered by ID in the TV browser (`xq-used-v1`). Demo mode shares this list.
