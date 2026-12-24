@@ -31,7 +31,7 @@ Up to 7 adults, from their 30s to early 70s, all in one house on the same Wi-Fi.
 | `host.js` | The game engine and everything the TV draws. The TV is in charge of the game |
 | `play.html`, `play.js` | Phone page. It only shows prompts and sends taps |
 | `shared.js` | Helpers, Firebase and demo networking, question unscrambling, all sound (made in code, no audio files) |
-| `questions.js` | Scrambled questions: 5,873 multiple choice and 80 Fastest Finger First |
+| `questions.js` | Scrambled questions: 5,988 multiple choice and 84 Fastest Finger First |
 | `config.js` | His Firebase settings |
 | `README.md` | Setup and game-night guide. Update it when behaviour changes |
 
@@ -79,7 +79,7 @@ Unscrambled, `questions.js` is JSON with `mc` and `fff`:
 - Three-option rounds use only the first two wrong answers, so put the best two first.
 - IDs are the first 8 characters of a SHA-1: of `q` for `mc`, and of `q` plus the first item's text for `fff`. Keep existing IDs when editing, so questions already played stay used.
 - The quick rounds (Cash Builder and Final Chase) draw about 70% easy questions, so easy ones run out first. Add more easy than hard.
-- Current mix: 2,561 easy, 2,414 medium, 898 hard. Categories: Arts & Books, Christmas, Food & Drink, Geography, History, Music, Pot Luck, Science & Nature, Space, Sport, TV & Film, Words.
+- Current mix: 2,563 easy, 2,478 medium, 947 hard. Categories: Arts & Books, Christmas, Food & Drink, Geography, History, Music, Pot Luck, Science & Nature, Space, Sport, TV & Film, Words.
 
 To read and write it (Python; save this outside the repository):
 

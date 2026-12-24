@@ -90,7 +90,7 @@ The **Scoreboard** adds up everyone's winnings from both games, plus their armch
 
 ## The questions
 
-- 5,873 multiple-choice questions plus 80 Fastest Finger First questions. They cover history, geography, science, space, books and art, music, TV and film, sport, food and drink, Christmas, words and pot luck, with some Irish questions too. They're written to work for everyone from their 30s to their 70s.
+- 5,988 multiple-choice questions plus 84 Fastest Finger First questions. They cover history, geography, science, space, books and art, music, TV and film, sport, food and drink, Christmas, words and pot luck, with some Irish and Korean questions too. They're written to work for everyone from their 30s to their 70s.
 - Each question has a source. The TV shows "Source: Wikipedia, '…'" when the answer is revealed, and each phone gets a **Check it** link that opens the right Wikipedia page, so any arguments can be settled on the spot.
 - The questions are **scrambled** inside `questions.js`, so you can upload them without seeing the answers.
 - The same laptop won't repeat a question until it has used the whole bank. A five-player Chase game uses about 150 questions, and a Millionaire game uses about 30 to 75. That's enough for around 35 Chase games before anything has to come round again.
